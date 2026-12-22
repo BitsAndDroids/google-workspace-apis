@@ -1,10 +1,9 @@
 use crate::{
     auth::client::GoogleClient,
     calendar::events::types::{CreateEventRequest, EventDateTime},
-    utils::request::{PaginationRequestTrait, Request, TimeRequestTrait},
+    utils::request::{ApiError, PaginationRequestTrait, Request, SuccessResult, TimeRequestTrait},
 };
 
-use anyhow::{anyhow, Error};
 use chrono::DateTime;
 use reqwest::Method;
 use serde::{de::DeserializeOwned, Serialize};
@@ -84,7 +83,7 @@ impl<'a> CalendarEventsClient<'a, Uninitialized> {
     ///         .await
     ///         .unwrap();
     ///
-    ///     Json(events.unwrap().items.into())
+    ///     Json(events.result.items.into())
     /// }
     /// ```
     pub fn get_events(self, calendar_id: &str) -> CalendarEventsClient<'a, EventListMode> {
@@ -202,6 +201,54 @@ impl<'a> CalendarEventsClient<'a, Uninitialized> {
         builder
     }
 
+    /// Returns a single event by its ID.
+    ///
+    /// # Examples
+    ///
+    /// `Axum is used in this example, but it can be adapted to other frameworks like Actix or
+    /// Rocket.`
+    ///
+    /// ```rust
+    /// async fn get_event(State(state): State<AppState>, Path(event_id): Path<String>) -> Json<Event> {
+    ///     let mut google_client_guard = state.google_client.lock().await;
+    ///     let client = google_client_guard.as_mut().unwrap();
+    ///     let res = CalendarEventsClient::new(client)
+    ///         .get_event("primary", &event_id)
+    ///         .request()
+    ///         .await
+    ///         .unwrap();
+    ///     Json(res.result)
+    /// }
+    /// ```
+    pub fn get_event(
+        self,
+        calendar_id: &str,
+        event_id: &str,
+    ) -> CalendarEventsClient<'a, EventGetMode> {
+        let mut builder = CalendarEventsClient {
+            request: self.request,
+            event: None,
+            _mode: std::marker::PhantomData,
+        };
+        builder.request.url = format!(
+            "https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{event_id}"
+        );
+        builder.request.method = Method::GET;
+        builder
+    }
+
+    /// Deletes an event.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// CalendarEventsClient::new(client)
+    ///     .delete_event("primary", "event_id")
+    ///     .send_updates("all")
+    ///     .request()
+    ///     .await
+    ///     .unwrap();
+    /// ```
     pub fn delete_event(
         self,
         calendar_id: &str,
@@ -353,90 +400,20 @@ impl<'a> CalendarEventsClient<'a, EventListMode> {
     }
 
     /// Returns a request result for getting a list of events from the specified calendar.
-    pub async fn request(&mut self) -> Result<Option<EventList>, Error> {
+    pub async fn request(&mut self) -> Result<SuccessResult<EventList>, ApiError> {
         self.make_request().await
     }
 }
 
 impl<'a, T> CalendarEventsClient<'a, T> {
-    pub(super) async fn make_delete_request(&mut self) -> Result<bool, Error> {
-        self.request.client.refresh_access_token_check().await?;
-        let res = self
-            .request
-            .client
-            .req_client
-            .delete(&self.request.url)
-            .query(&self.request.params)
-            .send()
-            .await?;
-
-        if res.status().is_success() {
-            Ok(true)
-        } else {
-            Ok(false)
-        }
-    }
-    pub(super) async fn make_request<R>(&mut self) -> Result<Option<R>, Error>
+    pub(super) async fn make_request<R>(&mut self) -> Result<SuccessResult<R>, ApiError>
     where
         R: DeserializeOwned,
     {
-        self.request.client.refresh_access_token_check().await?;
-        match self.request.method {
-            Method::GET => {
-                let res = self
-                    .request
-                    .client
-                    .req_client
-                    .get(&self.request.url)
-                    .query(&self.request.params)
-                    .send()
-                    .await?;
-
-                if res.status().is_success() {
-                    Ok(Some(res.json().await?))
-                } else {
-                    Ok(None)
-                }
-            }
-
-            Method::POST => {
-                let res = self
-                    .request
-                    .client
-                    .req_client
-                    .post(&self.request.url)
-                    .body(serde_json::to_string(&self.event).unwrap())
-                    .query(&self.request.params)
-                    .send()
-                    .await?;
-
-                if res.status().is_success() {
-                    Ok(Some(res.json().await?))
-                } else {
-                    Ok(None)
-                }
-            }
-
-            Method::PATCH => {
-                let res = self
-                    .request
-                    .client
-                    .req_client
-                    .patch(&self.request.url)
-                    .body(serde_json::to_string(&self.event).unwrap())
-                    .query(&self.request.params)
-                    .send()
-                    .await?;
-
-                if res.status().is_success() {
-                    Ok(Some(res.json().await?))
-                } else {
-                    Ok(None)
-                }
-            }
-
-            _ => Err(anyhow!("Unsupported HTTP method")),
+        if let Some(event) = &self.event {
+            self.request.set_json_body(event)?;
         }
+        self.request.execute().await
     }
 }
 
@@ -574,10 +551,9 @@ impl<'a> CalendarEventsClient<'a, EventInsertMode> {
     ///
     /// # Returns
     ///
-    /// * `Ok(Some(Event))` - The created event if successful
-    /// * `Ok(None)` - If the request was unsuccessful
-    /// * `Err` - If there was an error making the request
-    pub async fn request(&mut self) -> Result<Option<Event>, Error> {
+    /// * `Ok(SuccessResult<Event>)` - The created event if successful
+    /// * `Err(ApiError)` - If the request failed or the API returned an error status
+    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
         self.make_request().await
     }
 
@@ -876,14 +852,13 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
         self
     }
 
-    /// Executes the request to create the event.
+    /// Executes the request to patch the event.
     ///
     /// # Returns
     ///
-    /// * `Ok(Some(Event))` - The patched event if successful
-    /// * `Ok(None)` - If the request was unsuccessful
-    /// * `Err` - If there was an error making the request
-    pub async fn request(&mut self) -> Result<Option<Event>, Error> {
+    /// * `Ok(SuccessResult<Event>)` - The patched event if successful
+    /// * `Err(ApiError)` - If the request failed or the API returned an error status
+    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
         self.make_request().await
     }
 }
@@ -893,13 +868,9 @@ impl<'a> CalendarEventsClient<'a, EventDeleteMode> {
     ///
     /// # Returns
     ///
-    /// * `Result<bool, Error>` - A result indicating whether the deletion was successful.
-    pub async fn request(&mut self) -> Result<(), Error> {
-        match self.make_delete_request().await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(anyhow::anyhow!("Failed to delete event")),
-            Err(e) => Err(e),
-        }
+    /// * `Err(ApiError::HttpError)` - If the event could not be deleted
+    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+        self.make_request().await
     }
 
     /// Guests who should receive notifications about the deletion of the event.
@@ -912,6 +883,27 @@ impl<'a> CalendarEventsClient<'a, EventDeleteMode> {
         self.request
             .params
             .insert("sendUpdates".to_string(), send.to_string());
+        self
+    }
+}
+
+impl<'a> CalendarEventsClient<'a, EventGetMode> {
+    /// Executes the request to retrieve the event.
+    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
+        self.make_request().await
+    }
+
+    /// The maximum number of attendees to include in the response.
+    /// If there are more than the specified number of attendees, only the participant is returned.
+    pub fn max_attendees(mut self, max: i64) -> Self {
+        self.request.set_param("maxAttendees", max);
+        self
+    }
+
+    /// Time zone used in the response (IANA name, e.g. "Europe/Zurich").
+    /// The default is the time zone of the calendar.
+    pub fn time_zone(mut self, time_zone: &str) -> Self {
+        self.request.set_param("timeZone", time_zone);
         self
     }
 }

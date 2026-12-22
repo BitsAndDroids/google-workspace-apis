@@ -4,6 +4,7 @@ use base64::{
     Engine as _,
 };
 
+/// Input used to build an RFC 2822 email message.
 pub struct MessageInput {
     pub from: String,
     pub to: String,
@@ -12,10 +13,26 @@ pub struct MessageInput {
     pub attachments: Vec<EmailAttachment>,
 }
 
+/// An attachment to add to an email built from a [`MessageInput`].
+#[derive(Debug, Clone, PartialEq)]
 pub struct EmailAttachment {
-    filename: String,
-    content_type: String,
-    data: Vec<u8>,
+    pub filename: String,
+    pub content_type: String,
+    pub data: Vec<u8>,
+}
+
+impl EmailAttachment {
+    pub fn new(
+        filename: impl Into<String>,
+        content_type: impl Into<String>,
+        data: Vec<u8>,
+    ) -> Self {
+        Self {
+            filename: filename.into(),
+            content_type: content_type.into(),
+            data,
+        }
+    }
 }
 
 fn build_email_message(input: MessageInput) -> String {
@@ -36,7 +53,6 @@ fn build_email_message(input: MessageInput) -> String {
     if input.attachments.is_empty() {
         msg.push_str("Content-Type: text/plain; charset=\"UTF-8\"\r\n\r\n");
         msg.push_str(input.body.as_str());
-        println!("message {}", msg);
         return msg;
     }
 
@@ -66,10 +82,11 @@ fn build_email_message(input: MessageInput) -> String {
         }
     }
     msg.push_str(&format!("--{}--\r\n", boundary));
-    println!("message built {}", msg);
     msg
 }
 
+/// Builds an RFC 2822 message from the input and encodes it as base64url, ready to be used as
+/// the `raw` field of a message.
 pub fn build_encoded_email_message(input: MessageInput) -> String {
     let message = build_email_message(input);
     encode_string_to_base64url(&message)

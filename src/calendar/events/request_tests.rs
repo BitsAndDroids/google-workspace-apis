@@ -3,17 +3,13 @@
 use crate::{
     auth::client::{get_validity_token_secs, AccessToken, ClientCredentials, GoogleClient},
     calendar::{
-        events::{
-            requests::EventRequest,
-            types::{EventAttendee, EventList},
-        },
+        events::{requests::EventRequest, types::EventAttendee},
         prelude::{EventOrderBy, EventType},
     },
     utils::request::TimeRequestTrait,
 };
 
 use super::{requests::CalendarEventsClient, types::EventDateTime};
-use anyhow::Error;
 use chrono::{Duration, Utc};
 use reqwest::Method;
 
@@ -293,14 +289,23 @@ fn serialized_event_body_matches_expected_format() {
     assert_eq!(parsed["end"]["date"], "2026-02-02");
 }
 
-#[tokio::test]
-async fn make_request_unsupported_method_errors() {
+#[test]
+fn get_event_sets_url_method_and_params() {
     let mut gc = dummy_google_client_valid();
-    // Start from any mode; we'll get EventListMode by calling get_events
-    let mut client = CalendarEventsClient::new(&mut gc).get_events("primary");
-    // Force an unsupported method to exercise the error path without any network I/O
-    client.request.method = Method::DELETE;
 
-    let res: Result<Option<EventList>, Error> = client.make_request().await;
-    assert!(res.is_err());
+    let builder = CalendarEventsClient::new(&mut gc)
+        .get_event("primary", "evt_1")
+        .max_attendees(2)
+        .time_zone("Europe/Amsterdam");
+
+    assert_eq!(
+        builder.request.url,
+        "https://www.googleapis.com/calendar/v3/calendars/primary/events/evt_1"
+    );
+    assert_eq!(builder.request.method, Method::GET);
+    assert_eq!(
+        builder.request.params.get("timeZone").map(String::as_str),
+        Some("Europe/Amsterdam")
+    );
+    assert!(builder.event.is_none());
 }

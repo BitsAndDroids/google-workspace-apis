@@ -137,7 +137,7 @@ async fn get_calendar_events(State(state): State<AppState>) -> Json<Vec<Event>> 
         .await
         .unwrap();
 
-    Json(events.unwrap().items)
+    Json(events.result.items)
 }
 
 async fn insert_calendar_event(State(state): State<AppState>) {

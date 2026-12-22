@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct TaskLists {
     #[serde(
         default,
@@ -16,6 +16,16 @@ pub struct TaskLists {
     )]
     pub etag: String,
     /**
+     * Token that can be used to request the next page of this result.
+     */
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "crate::utils::deserialize::deserialize_nullable_string::deserialize",
+        rename = "nextPageToken"
+    )]
+    pub next_page_token: String,
+    /**
      * List of tasklists of the authenticated user.
      */
     #[serde(
@@ -26,8 +36,11 @@ pub struct TaskLists {
     pub items: Vec<TaskList>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct TaskList {
+    /**
+     * Output only. Type of the resource. This is always "tasks#taskList".
+     */
     #[serde(
         default,
         skip_serializing_if = "String::is_empty",
