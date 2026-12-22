@@ -105,7 +105,7 @@ impl<'a> CalendarEventsClient<'a, Uninitialized> {
         self.into_mode(Method::GET, events_url(calendar_id), None)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `list_events`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `list_events`")]
     pub fn get_events(self, calendar_id: &str) -> CalendarEventsClient<'a, EventListMode> {
         self.list_events(calendar_id)
     }
@@ -449,7 +449,7 @@ impl<'a> CalendarEventsClient<'a, EventInsertMode> {
         self.modify_event(|event| event.event_type = Some(event_type.as_str().to_string()))
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `set_event_type`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `set_event_type`")]
     pub fn set_type(self, type_: EventType) -> Self {
         self.set_event_type(type_)
     }
@@ -463,7 +463,7 @@ impl<'a> CalendarEventsClient<'a, EventInsertMode> {
         self.modify_event(|event| event.birthday_properties = Some(birthday_properties))
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `set_birthday_properties`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `set_birthday_properties`")]
     pub fn set_birtday_properties(self, birthday_properties: BirthdayProperties) -> Self {
         self.set_birthday_properties(birthday_properties)
     }
@@ -764,7 +764,7 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
         self.modify_event(|event| event.transparency = Some(transparency.to_string()))
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `set_transparency`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `set_transparency`")]
     pub fn set_transparancy(self, transparancy: &str) -> Self {
         self.set_transparency(transparancy)
     }
@@ -818,17 +818,17 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
         self
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `send_updates`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `send_updates`")]
     pub fn set_send_updates(self, send: &str) -> Self {
         self.send_updates(send)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `conference_data_version`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `conference_data_version`")]
     pub fn set_conference_data_version(self, v: i8) -> Self {
         self.conference_data_version(v as u8)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `max_attendees`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `max_attendees`")]
     pub fn set_max_attendees(self, v: i16) -> Self {
         self.max_attendees(v.into())
     }

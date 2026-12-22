@@ -5,7 +5,7 @@ repository = "https://github.com/BitsAndDroids/google-workspace-apis"
 keywords = ["google", "workspace", "apis", "tasks", "calendar"]
 exclude = ["tools/"]
 categories = ["web-programming", "api-bindings", "web-programming::http-client"]
-version = "3.0.0"
+version = "2.0.0"
 edition = "2021"
 license = "MIT"
 

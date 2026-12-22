@@ -142,7 +142,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
         )
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `list_emails`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `list_emails`")]
     pub fn get_emails(self, user_id: &str) -> GmailClient<'a, EmailListMode> {
         self.list_emails(user_id)
     }

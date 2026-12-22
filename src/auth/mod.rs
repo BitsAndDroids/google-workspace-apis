@@ -82,7 +82,7 @@ pub async fn refresh_access_token(
     request_token_refresh(&reqwest::Client::new(), TOKEN_URL, client_credentials).await
 }
 
-#[deprecated(since = "3.0.0", note = "renamed to `get_access_token`")]
+#[deprecated(since = "2.0.0", note = "renamed to `get_access_token`")]
 pub async fn get_acces_token(
     code: &str,
     client_secret: &str,
@@ -92,7 +92,7 @@ pub async fn get_acces_token(
     get_access_token(code, client_secret, client_id, redirect_uri).await
 }
 
-#[deprecated(since = "3.0.0", note = "renamed to `refresh_access_token`")]
+#[deprecated(since = "2.0.0", note = "renamed to `refresh_access_token`")]
 pub async fn refresh_acces_token(
     client_credentials: &ClientCredentials,
 ) -> Result<AccessToken, ApiError> {

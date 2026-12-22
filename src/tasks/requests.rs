@@ -463,12 +463,12 @@ impl<'a> TasksClient<'a, Uninitialized> {
 }
 
 impl<'a> TasksClient<'a, Uninitialized> {
-    #[deprecated(since = "3.0.0", note = "renamed to `list_task_lists`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `list_task_lists`")]
     pub fn get_task_lists(self) -> TasksClient<'a, TaskListMode> {
         self.list_task_lists()
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `list_tasks`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `list_tasks`")]
     pub fn get_tasks(self, task_list_id: &str) -> TasksClient<'a, TasksMode> {
         self.list_tasks(task_list_id)
     }
@@ -669,27 +669,27 @@ impl<'a> TasksClient<'a, TasksMode> {
         self
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `completed_max`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `completed_max`")]
     pub fn get_completed_max(self, completed_max: DateTime<Utc>) -> Self {
         self.completed_max(completed_max)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `completed_min`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `completed_min`")]
     pub fn get_completed_min(self, completed_min: DateTime<Utc>) -> Self {
         self.completed_min(completed_min)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `due_max`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `due_max`")]
     pub fn get_due_max(self, due_max: DateTime<Utc>) -> Self {
         self.due_max(due_max)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `due_min`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `due_min`")]
     pub fn get_due_min(self, due_min: DateTime<Utc>) -> Self {
         self.due_min(due_min)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `updated_min`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `updated_min`")]
     pub fn get_updated_min(self, updated_min: DateTime<Utc>) -> Self {
         self.updated_min(updated_min)
     }
@@ -759,47 +759,47 @@ macro_rules! task_body_setters {
                 self.modify_task(|task| task.links = links)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_title`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_title`")]
             pub fn set_task_title(self, title: &str) -> Self {
                 self.set_title(title)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_etag`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_etag`")]
             pub fn set_task_etag(self, etag: &str) -> Self {
                 self.set_etag(etag)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_notes`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_notes`")]
             pub fn set_task_notes(self, notes: &str) -> Self {
                 self.set_notes(notes)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_status`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_status`")]
             pub fn set_task_status(self, status: &str) -> Self {
                 self.set_status(status)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_due`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_due`")]
             pub fn set_task_due(self, due: DateTime<Utc>) -> Self {
                 self.set_due(due)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_deadline`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_deadline`")]
             pub fn set_task_deadline(self, deadline: Deadline) -> Self {
                 self.set_deadline(deadline)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_completed`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_completed`")]
             pub fn set_task_completed(self, completed: DateTime<Utc>) -> Self {
                 self.set_completed(completed)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_hidden`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_hidden`")]
             pub fn set_task_hidden(self, hidden: bool) -> Self {
                 self.set_hidden(hidden)
             }
 
-            #[deprecated(since = "3.0.0", note = "renamed to `set_links`")]
+            #[deprecated(since = "2.0.0", note = "renamed to `set_links`")]
             pub fn set_task_links(self, links: Vec<TaskLink>) -> Self {
                 self.set_links(links)
             }
@@ -829,12 +829,12 @@ impl<'a> TasksClient<'a, TaskInsertMode> {
         self
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `parent`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `parent`")]
     pub fn set_parent(self, parent_id: &str) -> Self {
         self.parent(parent_id)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `previous`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `previous`")]
     pub fn set_previous(self, previous_id: &str) -> Self {
         self.previous(previous_id)
     }
@@ -853,12 +853,12 @@ impl<'a> TasksClient<'a, TaskMoveMode> {
         self
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `parent`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `parent`")]
     pub fn set_parent(self, parent_id: &str) -> Self {
         self.parent(parent_id)
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `previous`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `previous`")]
     pub fn set_previous(self, previous_id: &str) -> Self {
         self.previous(previous_id)
     }
@@ -869,7 +869,7 @@ impl<'a> TasksClient<'a, TaskMoveMode> {
         self
     }
 
-    #[deprecated(since = "3.0.0", note = "renamed to `destination_task_list`")]
+    #[deprecated(since = "2.0.0", note = "renamed to `destination_task_list`")]
     pub fn set_destination_task_list(self, task_list_id: &str) -> Self {
         self.destination_task_list(task_list_id)
     }

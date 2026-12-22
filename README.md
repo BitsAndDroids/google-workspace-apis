@@ -29,13 +29,13 @@ cargo run --example axum_drive_example --features drive
 cargo run --example axum_keep_example --features keep   # Keep API: Google Workspace accounts only
 ```
 
-4. Open `http://localhost:8080/api/v1/google/auth`, follow the returned URL and authorize the app.
-5. Call the endpoints, for example `curl -G localhost:8080/api/v1/google/drive/files --data-urlencode "q=name contains 'report'"`.
+1. Open `http://localhost:8080/api/v1/google/auth`, follow the returned URL and authorize the app.
+2. Call the endpoints, for example `curl -G localhost:8080/api/v1/google/drive/files --data-urlencode "q=name contains 'report'"`.
 
 ## Quickstart
 
 ```toml
-google-workspace-apis = { version = "3.0", features = ["calendar", "tasks"] } # or ["full"]
+google-workspace-apis = { version = "2.0", features = ["calendar", "tasks"] } # or ["full"]
 ```
 
 ```rust
@@ -186,7 +186,7 @@ The Keep API is only available for Google Workspace (enterprise) accounts.
 Each API is behind a feature. Enable the ones you use, or `full` for all of them:
 
 | Feature    | Clients                                  |
-|------------|------------------------------------------|
+| ---------- | ---------------------------------------- |
 | `calendar` | `CalendarClient`, `CalendarEventsClient` |
 | `tasks`    | `TasksClient`                            |
 | `gmail`    | `GmailClient`                            |
@@ -195,7 +195,7 @@ Each API is behind a feature. Enable the ones you use, or `full` for all of them
 | `full`     | all of the above                         |
 
 ```toml
-google-workspace-apis = { version = "3.0", features = ["full"] }
+google-workspace-apis = { version = "2.0", features = ["full"] }
 ```
 
 ## Generated code
@@ -208,43 +208,57 @@ documents by `tools/gen.py`. To update them to the latest API revision, run:
 cargo test --all-features
 ```
 
-## Migrating from 2.x to 3.0
+## Migrating from 1.x to 2.0
 
 Renamed methods keep their old name as a deprecated alias, so most code compiles with warnings
 that point to the new name.
 
+### Client and auth
+
 - `GoogleClient` is now cheap to `Clone` and thread-safe. Builders take `&GoogleClient` instead of
   `&mut GoogleClient`; drop the `mut` and share the client (no more `Arc<Mutex<GoogleClient>>`).
-- `request()` and the other executors take `self` instead of `&mut self`.
 - Create clients with `GoogleClient::from_auth_code`, `GoogleClient::from_refresh_token` or
   `GoogleClient::builder`. `ClientCredentials::new(id, secret, redirect_uri)` replaces the struct
   literal. `GoogleClient::new` still works.
-- `TokenRefreshHandler` closures receive `&ClientTokenData` instead of three arguments.
-- `ApiError::HttpError` has new `message` and `reason` fields; add `..` to patterns. Auth
-  functions return `ApiError` (`ApiError::Auth` for OAuth errors) instead of `anyhow::Error`.
-- `get_acces_token`/`refresh_acces_token` are renamed to `get_access_token`/`refresh_access_token`.
-- `get_oauth_url` takes any `IntoIterator<Item = Scope>` (arrays work) and percent-encodes its
-  parameters. `get_validity_token_secs` returns a `Result` instead of panicking.
+- `TokenRefreshHandler` closures receive `&ClientTokenData` instead of
+  `(String, String, DateTime<Utc>)`.
+- `get_acces_token`/`refresh_acces_token` are renamed to `get_access_token`/`refresh_access_token`
+  and return `ApiError` (`ApiError::Auth` for OAuth errors) instead of `anyhow::Error`.
+- `get_oauth_url` takes any `IntoIterator<Item = Scope>` (arrays work, `Vec` still does) and
+  percent-encodes its parameters. `get_validity_token_secs` returns a `Result` instead of
+  panicking.
+- `Scope::Mail` now includes the trailing slash (`https://mail.google.com/`) and
+  `Scope::CalendarEventsPublicReadonly` maps to the correct scope.
+
+### Requests and responses
+
+- `request()` and the other executors take `self` instead of `&mut self`.
+- `request()` returns `Result<SuccessResult<T>, ApiError>` instead of
+  `Result<Option<T>, anyhow::Error>`. Use `.result` to get the response. Errors that were
+  previously `Ok(None)` are now `Err(ApiError::HttpError { status, body, message, reason })`; use
+  helpers such as `is_not_found()` to inspect them. Delete requests return `SuccessResult<()>`
+  instead of `bool`/`()`.
 - Path parameters (calendar, task, message IDs, ...) are percent-encoded, so IDs such as email
   addresses work. Don't encode them yourself.
-- Renames: `get_events` → `list_events`, `get_tasks`/`get_task_lists` → `list_tasks`/
-  `list_task_lists`, `get_emails` → `list_emails`; task setters `set_task_title` → `set_title`
-  (likewise for the other `set_task_*`), task filters `get_completed_max` → `completed_max` (and
-  the other `get_*` filters), `set_parent`/`set_previous`/`set_destination_task_list` →
-  `parent`/`previous`/`destination_task_list`; calendar `set_type` → `set_event_type`,
+- reqwest is updated to 0.13.
+
+### Renamed methods
+
+- Calendar: `get_events` → `list_events`, `set_type` → `set_event_type`,
   `set_birtday_properties` → `set_birthday_properties`, `set_transparancy` → `set_transparency`,
   `set_send_updates`/`set_conference_data_version`/`set_max_attendees` → `send_updates`/
   `conference_data_version`/`max_attendees`.
+- Tasks: `get_tasks`/`get_task_lists` → `list_tasks`/`list_task_lists`; `set_task_title` →
+  `set_title` (likewise for the other `set_task_*` setters); `get_completed_max` →
+  `completed_max` (likewise for the other `get_*` filters); `set_parent`/`set_previous` →
+  `parent`/`previous`.
+- Gmail: `get_emails` → `list_emails`.
+
+### Types and API changes
+
 - The `calendar::requests` and `calendar::types` modules now contain the generated `CalendarClient`
   and its types.
-- reqwest is updated to 0.13.
-
-## Migrating from 1.x to 2.0
-
-- Calendar and Tasks `request()` now return `Result<SuccessResult<T>, ApiError>` instead of
-  `Result<Option<T>, anyhow::Error>`. Use `.result` to get the response. Errors that were
-  previously `Ok(None)` are now `Err(ApiError::HttpError { .. })`. Delete requests return
-  `SuccessResult<()>` instead of `bool`/`()`.
+- `Task` has a new `deadline` field and `TaskLists` a new `next_page_token` field.
 - Gmail:
   - `trash_email`/`untrash_email` now send a `POST` and return the `Message`.
   - `send_draft` is no longer `async` and posts to `drafts/send`.
@@ -254,6 +268,3 @@ that point to the new name.
   - `MessageBody` and `CreateMessageRequest` have new fields; construct them with `MessageBody::new` or
     `..Default::default()`.
   - `send_email_message` now sends the message directly instead of wrapping it as `{"message": ...}`.
-- `Task` has a new `deadline` field and `TaskLists` a new `next_page_token` field.
-- `Scope::Mail` now includes the trailing slash (`https://mail.google.com/`) and
-  `Scope::CalendarEventsPublicReadonly` maps to the correct scope.
