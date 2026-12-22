@@ -7,7 +7,7 @@ use crate::utils::test_helpers::dummy_google_client;
 
 #[test]
 fn create_note_serializes_body() {
-    let mut client = dummy_google_client();
+    let client = dummy_google_client();
     let note = Note {
         title: Some("Groceries".into()),
         body: Some(Section {
@@ -24,7 +24,7 @@ fn create_note_serializes_body() {
         }),
         ..Default::default()
     };
-    let builder = KeepClient::new(&mut client).create_note(note);
+    let builder = KeepClient::new(&client).create_note(note);
 
     assert_eq!(builder.request.method, Method::POST);
     assert_eq!(builder.request.url, format!("{BASE_URL}v1/notes"));
@@ -39,8 +39,8 @@ fn create_note_serializes_body() {
 
 #[test]
 fn list_notes_sets_params() {
-    let mut client = dummy_google_client();
-    let builder = KeepClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = KeepClient::new(&client)
         .list_notes()
         .filter("trashed=true")
         .page_size(5)
@@ -57,8 +57,8 @@ fn list_notes_sets_params() {
 
 #[test]
 fn resource_names_are_used_as_paths() {
-    let mut client = dummy_google_client();
-    let builder = KeepClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = KeepClient::new(&client)
         .get_attachment("notes/n1/attachments/a1")
         .mime_type("image/png");
     assert_eq!(
@@ -67,8 +67,8 @@ fn resource_names_are_used_as_paths() {
     );
     assert_eq!(builder.request.params.get("mimeType").unwrap(), "image/png");
 
-    let mut client = dummy_google_client();
-    let builder = KeepClient::new(&mut client).batch_delete_permissions(
+    let client = dummy_google_client();
+    let builder = KeepClient::new(&client).batch_delete_permissions(
         "notes/n1",
         BatchDeletePermissionsRequest {
             names: Some(vec!["notes/n1/permissions/p1".into()]),
@@ -79,4 +79,11 @@ fn resource_names_are_used_as_paths() {
         builder.request.url,
         format!("{BASE_URL}v1/notes/n1/permissions:batchDelete")
     );
+}
+
+#[test]
+fn resource_names_keep_slashes_but_encode_other_characters() {
+    let client = dummy_google_client();
+    let builder = KeepClient::new(&client).get_note("notes/a b?c");
+    assert_eq!(builder.request.url, format!("{BASE_URL}v1/notes/a%20b%3Fc"));
 }

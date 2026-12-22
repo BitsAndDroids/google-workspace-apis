@@ -32,49 +32,87 @@ cargo run --example axum_keep_example --features keep   # Keep API: Google Works
 4. Open `http://localhost:8080/api/v1/google/auth`, follow the returned URL and authorize the app.
 5. Call the endpoints, for example `curl -G localhost:8080/api/v1/google/drive/files --data-urlencode "q=name contains 'report'"`.
 
-## Example
+## Quickstart
+
+```toml
+google-workspace-apis = { version = "3.0", features = ["calendar", "tasks"] } # or ["full"]
+```
 
 ```rust
-    // If the last parameter is set to true the client
-    // will automatically refresh the access token if it expires
-    // The access token is retrieved by the Google auth callback
-    // See the axum_calendar_example.rs example for a full example
-    let new_client = GoogleClient::new(client_credentials, access_token, true);
+use google_workspace_apis::{ClientCredentials, ClientTokenData, GoogleClient, RetryPolicy, Scope};
+use google_workspace_apis::auth::get_oauth_url;
+use google_workspace_apis::calendar::prelude::*;
+use google_workspace_apis::tasks::prelude::*;
 
-    // Insert a task
-    let task = TasksClient::new(client)
-        .insert_task("{TASKLIST_ID}")
-        .set_task_title("test api")
-        .set_task_notes("hello")
-        .request()
-        .await?;
-    println!("Created task {}", task.result.id);
+// 1. Send the user to Google's consent screen.
+let url = get_oauth_url(&client_id, &redirect_uri, [Scope::Calendar, Scope::Tasks]);
 
-    //Get a list of events from the primary calendar
-    let events = CalendarEventsClient::new(client)
-        .get_events("primary")
-        .single_events(true)
-        .event_type(EventType::Birthday)
-        .max_results(10)
-        .order_by(google_workspace_apis::calendar::events::requests::EventOrderBy::StartTime)
-        //To avoid retrieving past events we set the time_min to now
-        .time_min(chrono::Utc::now())
-        //Since we retrieve single events add all birthdays for the next year
-        .time_max(chrono::Utc::now() + chrono::Duration::days(365))
-        .request()
-        .await?;
-    for event in events.result.items { /* ... */ }
+// 2. In your redirect handler, exchange the code for a client.
+let credentials = ClientCredentials::new(client_id, client_secret, redirect_uri);
+let client = GoogleClient::from_auth_code(credentials, &code).await?;
 
-    // Upload a file to Google Drive
-    let file = DriveClient::new(client)
-        .create_file(File { name: Some("hello.txt".into()), ..Default::default() })
-        .upload(b"Hello world", "text/plain")
-        .await?;
+// Or restore a client later from a stored refresh token, with retries and a refresh hook:
+let client = GoogleClient::builder(
+    ClientCredentials::new(client_id, client_secret, redirect_uri).with_refresh_token(stored),
+)
+.retry_policy(RetryPolicy::new(3))
+.on_token_refresh(|token: &ClientTokenData| save_token(token))
+.build_from_refresh_token()
+.await?;
+
+// `GoogleClient` is cheap to clone and shared between tasks; builders take `&GoogleClient`.
+let task = TasksClient::new(&client)
+    .insert_task("@default")
+    .set_title("test api")
+    .set_notes("hello")
+    .request()
+    .await?;
+println!("Created task {}", task.result.id);
+
+// `request_all()` follows `nextPageToken` and returns the items of every page.
+let birthdays: Vec<Event> = CalendarEventsClient::new(&client)
+    .list_events("primary")
+    .single_events(true)
+    .event_type(EventType::Birthday)
+    .order_by(EventOrderBy::StartTime)
+    .time_min(chrono::Utc::now())
+    .time_max(chrono::Utc::now() + chrono::Duration::days(365))
+    .request_all()
+    .await?;
+
+// The full Calendar API (calendars, ACL, settings, free/busy, ...) is in `CalendarClient`.
+let calendars = CalendarClient::new(&client).list_calendar_list().request_all().await?;
 ```
+
+Each API module has a `prelude` that re-exports its client, types and the shared traits. The
+client, credentials, `Scope`, `ApiError` and `RetryPolicy` are also re-exported from the crate root.
+
+### Responses and errors
 
 Every `request()` returns `Result<SuccessResult<T>, ApiError>`. `SuccessResult` contains the HTTP
 `status` and the deserialized `result`. Non-2xx responses are returned as
-`ApiError::HttpError { status, body }`.
+`ApiError::HttpError { status, body, message, reason }`, where `message` and `reason` are parsed
+from Google's error body. Helpers such as `status()`, `reason()`, `is_not_found()`,
+`is_unauthorized()`, `is_forbidden()`, `is_rate_limited()` and `is_server_error()` make matching easy:
+
+```rust
+match TasksClient::new(&client).get_task("missing", "@default").request().await {
+    Err(e) if e.is_not_found() => println!("no such task"),
+    other => { other?; }
+}
+```
+
+### Token refresh and retries
+
+With auto refresh enabled (the default for `from_auth_code`, `from_refresh_token` and the builder),
+the client refreshes the access token shortly before it expires, and once more if Google answers
+`401`. Concurrent requests share a single refresh. Registered `TokenRefreshHandler`s (closures
+`Fn(&ClientTokenData)`) are called with the new token so you can persist it.
+
+Retries are opt-in through `RetryPolicy::new(max_retries)` (optionally
+`.with_backoff(initial, max)`). Rate limits (`429`, or `403` with a rate-limit reason) are retried
+for all requests and honor `Retry-After`; `5xx` responses and timeouts are retried only for
+idempotent methods.
 
 ## Supported APIs
 
@@ -83,16 +121,19 @@ I'm currently working on the following APIs (more will be added soon):
 ### Auth
 
 - Get OAuth url
-- Get Access token
-- Refresh token
+- Get access token / create a client from an authorization code
+- Refresh token (automatic, with refresh handlers)
 
 ### Calendar
 
-For the API documentation, see the [Calender API documentation](https://developers.google.com/workspace/calendar/api/guides/overview).
+For the API documentation, see the [Calendar API documentation](https://developers.google.com/workspace/calendar/api/guides/overview).
 
-#### Events
+The full Calendar v3 API is supported by `CalendarClient`: ACL rules, calendar list, calendars
+(including clear and ownership transfer), channels, colors, events (list, instances, get, insert,
+import, move, patch, update, delete, quick add, watch), free/busy and settings.
 
-- Get, List, Insert, Patch, Delete
+`CalendarEventsClient` is a hand-written events builder with typed filters (`EventType`,
+`EventOrderBy`, `time_min`/`time_max`).
 
 ### Tasks
 
@@ -142,22 +183,61 @@ The Keep API is only available for Google Workspace (enterprise) accounts.
 
 ## Features
 
-To include the correct API client,
-you need to define the feature in your `Cargo.toml` file:
+Each API is behind a feature. Enable the ones you use, or `full` for all of them:
+
+| Feature    | Clients                                  |
+|------------|------------------------------------------|
+| `calendar` | `CalendarClient`, `CalendarEventsClient` |
+| `tasks`    | `TasksClient`                            |
+| `gmail`    | `GmailClient`                            |
+| `drive`    | `DriveClient`                            |
+| `keep`     | `KeepClient`                             |
+| `full`     | all of the above                         |
 
 ```toml
-google-workspace-apis = { version = "2.0", features = ["calendar", "tasks", "gmail", "drive", "keep"] }
+google-workspace-apis = { version = "3.0", features = ["full"] }
 ```
 
 ## Generated code
 
-The Drive and Keep clients and part of the Gmail types are generated from Google's discovery
+The `CalendarClient`, the Drive and Keep clients and part of the Gmail types are generated from Google's discovery
 documents by `tools/gen.py`. To update them to the latest API revision, run:
 
 ```sh
 ./tools/regenerate.sh
 cargo test --all-features
 ```
+
+## Migrating from 2.x to 3.0
+
+Renamed methods keep their old name as a deprecated alias, so most code compiles with warnings
+that point to the new name.
+
+- `GoogleClient` is now cheap to `Clone` and thread-safe. Builders take `&GoogleClient` instead of
+  `&mut GoogleClient`; drop the `mut` and share the client (no more `Arc<Mutex<GoogleClient>>`).
+- `request()` and the other executors take `self` instead of `&mut self`.
+- Create clients with `GoogleClient::from_auth_code`, `GoogleClient::from_refresh_token` or
+  `GoogleClient::builder`. `ClientCredentials::new(id, secret, redirect_uri)` replaces the struct
+  literal. `GoogleClient::new` still works.
+- `TokenRefreshHandler` closures receive `&ClientTokenData` instead of three arguments.
+- `ApiError::HttpError` has new `message` and `reason` fields; add `..` to patterns. Auth
+  functions return `ApiError` (`ApiError::Auth` for OAuth errors) instead of `anyhow::Error`.
+- `get_acces_token`/`refresh_acces_token` are renamed to `get_access_token`/`refresh_access_token`.
+- `get_oauth_url` takes any `IntoIterator<Item = Scope>` (arrays work) and percent-encodes its
+  parameters. `get_validity_token_secs` returns a `Result` instead of panicking.
+- Path parameters (calendar, task, message IDs, ...) are percent-encoded, so IDs such as email
+  addresses work. Don't encode them yourself.
+- Renames: `get_events` → `list_events`, `get_tasks`/`get_task_lists` → `list_tasks`/
+  `list_task_lists`, `get_emails` → `list_emails`; task setters `set_task_title` → `set_title`
+  (likewise for the other `set_task_*`), task filters `get_completed_max` → `completed_max` (and
+  the other `get_*` filters), `set_parent`/`set_previous`/`set_destination_task_list` →
+  `parent`/`previous`/`destination_task_list`; calendar `set_type` → `set_event_type`,
+  `set_birtday_properties` → `set_birthday_properties`, `set_transparancy` → `set_transparency`,
+  `set_send_updates`/`set_conference_data_version`/`set_max_attendees` → `send_updates`/
+  `conference_data_version`/`max_attendees`.
+- The `calendar::requests` and `calendar::types` modules now contain the generated `CalendarClient`
+  and its types.
+- reqwest is updated to 0.13.
 
 ## Migrating from 1.x to 2.0
 

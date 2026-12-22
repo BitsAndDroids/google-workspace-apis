@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generates Rust types and typestate request builders from Google discovery documents.
 
-Usage: python3 gen.py <drive|keep|gmail> <discovery-dir> <output-dir>
+Usage: python3 gen.py <calendar|drive|keep|gmail> <discovery-dir> <output-dir>
 
 Reads `<discovery-dir>/<api>.json` and writes `<api>_types.rs` (and `<api>_requests.rs` for
-drive and keep) to `<output-dir>`. Use `tools/regenerate.sh` to download the latest discovery
+calendar, drive and keep) to `<output-dir>`. Use `tools/regenerate.sh` to download the latest discovery
 documents and update the sources in `src/`.
 """
 import json
@@ -57,10 +57,13 @@ def is_deprecated(obj):
 
 
 class TypeGen:
-    def __init__(self, schemas, include=None, external=None):
+    def __init__(self, schemas, include=None, external=None, rename=None):
         self.schemas = schemas
-        self.external = set(external or [])
+        # schema name -> Rust type of a hand-written model used instead of a generated one
+        self.external = dict(external or {})
+        self.rename = dict(rename or {})
         self.include = include
+        self.paginated = set()  # Rust names of list responses implementing `Paginated`
         self.structs = []  # (name, description, fields)
         self.emitted = set()
         self.edges = {}  # struct -> set of structs referenced without indirection
@@ -68,10 +71,11 @@ class TypeGen:
     def rust_type(self, owner, field, s, edges):
         if "$ref" in s:
             ref = s["$ref"]
-            edges.add(ref)
-            if ref not in self.external:
-                self.ensure(ref)
-            return ref, None
+            if ref in self.external:
+                return self.external[ref], None
+            edges.add(self.rust_name(ref))
+            self.ensure(ref)
+            return self.rust_name(ref), None
         t = s.get("type")
         fmt = s.get("format")
         if t == "string":
@@ -103,6 +107,11 @@ class TypeGen:
             return "serde_json::Value", None
         return "serde_json::Value", None
 
+    def rust_name(self, name):
+        if name in self.external:
+            return self.external[name]
+        return self.rename.get(name, name)
+
     def ensure(self, name):
         if name in self.emitted or name in self.external:
             return
@@ -112,13 +121,14 @@ class TypeGen:
         if name in self.emitted:
             return
         self.emitted.add(name)
-        entry = [name, schema.get("description", ""), []]
+        rname = self.rust_name(name)
+        entry = [rname, schema.get("description", ""), []]
         self.structs.append(entry)
         edges = set()
         for prop, ps in sorted(schema.get("properties", {}).items()):
-            ty, special = self.rust_type(name, prop, ps, edges)
+            ty, special = self.rust_type(rname, prop, ps, edges)
             entry[2].append((prop, ty, special, ps))
-        self.edges[name] = edges
+        self.edges[rname] = edges
 
     def generate_all(self):
         names = self.include if self.include is not None else sorted(self.schemas)
@@ -167,13 +177,42 @@ class TypeGen:
                 out.append(f"    pub {fid}: Option<{ty}>,")
             out.append("}")
             out.append("")
+            out += self.render_paginated(name, fields)
         return "\n".join(out)
+
+    def render_paginated(self, name, fields):
+        """Implements `Paginated` for list responses: a `nextPageToken` plus one list of resources."""
+        props = {prop: ty for prop, ty, _, _ in fields}
+        lists = [
+            (prop, ty) for prop, ty, _, ps in fields
+            if ps.get("type") == "array" and "$ref" in ps.get("items", {})
+        ]
+        if props.get("nextPageToken") != "String" or len(lists) != 1:
+            return []
+        prop, ty = lists[0]
+        item = ty[len("Vec<"):-1]
+        self.paginated.add(name)
+        return [
+            f"impl crate::utils::request::Paginated for {name} {{",
+            f"    type Item = {item};",
+            "",
+            "    fn next_page_token(&self) -> Option<&str> {",
+            "        self.next_page_token.as_deref()",
+            "    }",
+            "",
+            f"    fn into_items(self) -> Vec<{item}> {{",
+            f"        self.{ident(prop)}.unwrap_or_default()",
+            "    }",
+            "}",
+            "",
+        ]
 
 
 class RequestGen:
-    def __init__(self, d, cfg):
+    def __init__(self, d, cfg, types):
         self.d = d
         self.cfg = cfg
+        self.types = types
         self.base = d["rootUrl"] + d["servicePath"]
         self.client = cfg["client"]
         self.modes = []
@@ -206,6 +245,8 @@ class RequestGen:
         order = mv.get("parameterOrder", [])
         req = mv.get("request", {}).get("$ref")
         resp = mv.get("response", {}).get("$ref")
+        req = req and self.types.rust_name(req)
+        resp = resp and self.types.rust_name(resp)
         deprecated = is_deprecated(mv)
         download = mv.get("supportsMediaDownload")
         upload = mv.get("supportsMediaUpload")
@@ -233,8 +274,16 @@ class RequestGen:
             arg_docs.append(f"/// * `{arg_name}` - The request body.")
             body_val = f"Some({arg_name})"
 
-        url = re.sub(r"\{\+?([A-Za-z0-9_]+)\}", lambda m: "{" + ident(m.group(1)) + "}", mv["path"])
-        url_expr = f'format!("{{BASE_URL}}{url}")' if "{" in url else f'format!("{{BASE_URL}}{url}")'
+        # Path parameters are percent-encoded; `{+name}` parameters may contain `/`.
+        url_args = []
+
+        def path_param(m):
+            fn_ = "encode_path" if m.group(1) else "encode_segment"
+            url_args.append(f"{fn_}({ident(m.group(2))})")
+            return "{}"
+
+        url = re.sub(r"\{(\+?)([A-Za-z0-9_]+)\}", path_param, mv["path"])
+        url_expr = f'format!("{{BASE_URL}}{url}"{"".join(", " + a for a in url_args)})'
 
         lines = []
         lines += doc(mv.get("description", ""), "    ")
@@ -253,11 +302,16 @@ class RequestGen:
             "    ///",
             "    /// # Examples",
             "    ///",
-            "    /// ```rust",
+            "    /// ```no_run",
+            f"    /// # use google_workspace_apis::{{{self.cfg['module']}::prelude::*, ApiError, GoogleClient}};",
+            "    /// # #[allow(deprecated)]",
+            "    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {",
             f"    /// let res = {self.client}::new(client)",
             f"    ///     .{fn}({', '.join(example_args)})",
             "    ///     .request()",
             "    ///     .await?;",
+            "    /// # Ok(())",
+            "    /// # }",
             "    /// ```",
         ]
         if deprecated:
@@ -303,7 +357,7 @@ class RequestGen:
         if download and not resp:
             im += [
                 "    /// Executes the request and returns the raw content.",
-                "    pub async fn request(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
+                "    pub async fn request(self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
                 "        self.execute_bytes().await",
                 "    }",
             ]
@@ -311,16 +365,24 @@ class RequestGen:
             rt = resp or "()"
             im += [
                 "    /// Executes the request.",
-                f"    pub async fn request(&mut self) -> Result<SuccessResult<{rt}>, ApiError> {{",
+                f"    pub async fn request(self) -> Result<SuccessResult<{rt}>, ApiError> {{",
                 "        self.execute().await",
                 "    }",
             ]
+            if rt in self.types.paginated and "pageToken" in params and not req:
+                im += [
+                    "",
+                    "    /// Requests every page and returns the items of all pages.",
+                    f"    pub async fn request_all(self) -> Result<Vec<<{rt} as Paginated>::Item>, ApiError> {{",
+                    f"        self.request.execute_all::<{rt}>().await",
+                    "    }",
+                ]
             if download:
                 im += [
                     "",
                     "    /// Executes the request with `alt=media` and returns the raw content",
                     "    /// instead of the metadata.",
-                    "    pub async fn download(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
+                    "    pub async fn download(mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
                     '        self.request.set_param("alt", "media");',
                     "        self.execute_bytes().await",
                     "    }",
@@ -340,7 +402,7 @@ class RequestGen:
                 "    ///",
                 "    /// * `content` - The file content",
                 "    /// * `mime_type` - The MIME type of the content",
-                f"    pub async fn upload(&mut self, content: &[u8], mime_type: &str) -> Result<SuccessResult<{resp}>, ApiError> {{",
+                f"    pub async fn upload(mut self, content: &[u8], mime_type: &str) -> Result<SuccessResult<{resp}>, ApiError> {{",
                 f'        self.request.url = self.request.url.replacen(BASE_URL, "{upload_base}", 1);',
                 '        self.request.set_param("uploadType", "multipart");',
                 "        match &self.body {",
@@ -357,14 +419,18 @@ class RequestGen:
         c = self.client
         out = [
             "// Generated from the discovery document; see the module documentation.",
-            "#![allow(clippy::too_many_arguments)]",
+            "#![allow(clippy::too_many_arguments, unused_imports)]",
             "#![allow(rustdoc::bare_urls, rustdoc::invalid_html_tags, rustdoc::broken_intra_doc_links)]",
+            "#![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items)]",
             "use reqwest::Method;",
             "use serde::{de::DeserializeOwned, Serialize};",
             "",
             "use crate::{",
             "    auth::client::GoogleClient,",
-            "    utils::request::{ApiError, Request, SuccessResult},",
+            "    utils::{",
+            "        path::{encode_path, encode_segment},",
+            "        request::{ApiError, Paginated, Request, SuccessResult},",
+            "    },",
             "};",
             "",
             "#[allow(unused_imports)]",
@@ -391,7 +457,7 @@ class RequestGen:
             "",
             f"impl<'a> {c}<'a, Uninitialized, ()> {{",
             "    /// Creates a new client using the provided Google client for authentication.",
-            "    pub fn new(client: &'a mut GoogleClient) -> Self {",
+            "    pub fn new(client: &'a GoogleClient) -> Self {",
             "        Self {",
             "            request: Request::new(client),",
             "            body: None,",
@@ -428,7 +494,7 @@ class RequestGen:
             "        self.body.as_mut()",
             "    }",
             "",
-            "    pub(super) async fn execute<R: DeserializeOwned>(&mut self) -> Result<SuccessResult<R>, ApiError> {",
+            "    pub(super) async fn execute<R: DeserializeOwned>(mut self) -> Result<SuccessResult<R>, ApiError> {",
             "        if let Some(body) = &self.body {",
             "            self.request.set_json_body(body)?;",
             "        }",
@@ -436,7 +502,7 @@ class RequestGen:
             "    }",
             "",
             "    #[allow(dead_code)]",
-            "    pub(super) async fn execute_bytes(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
+            "    pub(super) async fn execute_bytes(mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {",
             "        if let Some(body) = &self.body {",
             "            self.request.set_json_body(body)?;",
             "        }",
@@ -453,6 +519,7 @@ class RequestGen:
 TYPES_HEADER = """// Generated from the discovery document; see the module documentation.
 #![allow(deprecated)]
 #![allow(rustdoc::bare_urls, rustdoc::invalid_html_tags, rustdoc::broken_intra_doc_links)]
+#![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items)]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -470,22 +537,54 @@ def main():
             "History", "ListHistoryResponse", "BatchModifyMessagesRequest",
             "BatchDeleteMessagesRequest", "ModifyThreadRequest",
         ]
-        tg = TypeGen(d["schemas"], include, external=["Message"])
+        tg = TypeGen(d["schemas"], include, external={"Message": "Message"})
         tg.generate_all()
         open(f"{out_dir}/gmail_types.rs", "w").write(tg.render())
         return
     cfg = CONFIGS[which]
-    tg = TypeGen(d["schemas"])
+    tg = TypeGen(d["schemas"], cfg.get("include"), cfg.get("external"), cfg.get("rename"))
     tg.generate_all()
-    open(f"{out_dir}/{which}_types.rs", "w").write(TYPES_HEADER + tg.render())
-    rg = RequestGen(d, cfg)
+    # Hand-written models listed here implement `Paginated` themselves.
+    tg.paginated.update(cfg.get("paginated", []))
+    open(f"{out_dir}/{which}_types.rs", "w").write(TYPES_HEADER + cfg.get("types_prelude", "") + tg.render())
+    rg = RequestGen(d, cfg, tg)
     rg.gen()
     open(f"{out_dir}/{which}_requests.rs", "w").write(rg.render())
 
 
 CONFIGS = {
+    "calendar": {
+        "client": "CalendarClient",
+        "module": "calendar",
+        # Events keep using the hand-written models from `calendar::events::types`.
+        "include": [
+            "Acl", "AclRule", "Calendar", "CalendarList", "CalendarListEntry", "Channel", "Colors",
+            "FreeBusyRequest", "FreeBusyResponse", "Setting", "Settings",
+        ],
+        "external": {"Event": "Event", "Events": "EventList"},
+        "paginated": ["EventList"],
+        "types_prelude": "#[allow(unused_imports)]\npub use crate::calendar::events::types::{Event, EventList};\n\n",
+        "rename": {"Error": "FreeBusyError"},
+        "singular": {
+            "acl": "acl_rule", "calendarList": "calendar_list_entry", "calendars": "calendar",
+            "channels": "channel", "colors": "colors", "events": "event", "freebusy": "free_busy",
+            "settings": "setting",
+        },
+        "plural": {"acl": "acl_rules", "calendarList": "calendar_list"},
+        "names": {
+            "acl.watch": "watch_acl",
+            "calendarList.watch": "watch_calendar_list",
+            "calendars.transferOwnership": "transfer_calendar_ownership",
+            "events.instances": "list_event_instances",
+            "events.watch": "watch_events",
+            "freebusy.query": "query_free_busy",
+            "settings.watch": "watch_settings",
+        },
+        "setter_names": {"q": "query"},
+    },
     "drive": {
         "client": "DriveClient",
+        "module": "drive",
         "singular": {
             "files": "file", "permissions": "permission", "comments": "comment", "replies": "reply",
             "revisions": "revision", "drives": "drive", "teamdrives": "team_drive", "changes": "change",
@@ -506,6 +605,7 @@ CONFIGS = {
     },
     "keep": {
         "client": "KeepClient",
+        "module": "keep",
         "singular": {"notes": "note", "permissions": "permissions", "media": "media"},
         "plural": {},
         "names": {

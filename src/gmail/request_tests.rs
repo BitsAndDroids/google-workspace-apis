@@ -9,9 +9,9 @@ const BASE: &str = "https://gmail.googleapis.com/gmail/v1/users";
 
 #[test]
 fn list_emails_sets_filters_and_repeated_labels() {
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client)
-        .get_emails("me")
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client)
+        .list_emails("me")
         .query("is:unread")
         .max_results(5)
         .page_token("tok")
@@ -39,8 +39,8 @@ fn list_emails_sets_filters_and_repeated_labels() {
 
 #[test]
 fn get_email_sets_format_and_metadata_headers() {
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client)
         .get_email("me", "m1")
         .format(MessageFormat::Metadata)
         .metadata_headers("Subject");
@@ -55,23 +55,23 @@ fn get_email_sets_format_and_metadata_headers() {
 
 #[test]
 fn trash_and_untrash_use_post() {
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client).trash_email("me", "m1");
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client).trash_email("me", "m1");
     assert_eq!(builder.request.method, Method::POST);
     assert_eq!(builder.request.url, format!("{BASE}/me/messages/m1/trash"));
 
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client).untrash_thread("me", "t1");
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client).untrash_thread("me", "t1");
     assert_eq!(builder.request.method, Method::POST);
     assert_eq!(builder.request.url, format!("{BASE}/me/threads/t1/untrash"));
 }
 
 #[test]
 fn send_message_body_is_not_wrapped() {
-    let mut client = dummy_google_client();
+    let client = dummy_google_client();
     let mut message = MessageBody::new("cmF3");
     message.thread_id = Some("t1".into());
-    let builder = GmailClient::new(&mut client).send_email_message("me", message);
+    let builder = GmailClient::new(&client).send_email_message("me", message);
 
     assert_eq!(builder.request.url, format!("{BASE}/me/messages/send"));
     assert_eq!(
@@ -82,9 +82,9 @@ fn send_message_body_is_not_wrapped() {
 
 #[test]
 fn drafts_use_message_wrapper_and_send_endpoint() {
-    let mut client = dummy_google_client();
+    let client = dummy_google_client();
     let builder =
-        GmailClient::new(&mut client).update_draft_message("me", "d1", MessageBody::new("cmF3"));
+        GmailClient::new(&client).update_draft_message("me", "d1", MessageBody::new("cmF3"));
     assert_eq!(builder.request.method, Method::PUT);
     assert_eq!(builder.request.url, format!("{BASE}/me/drafts/d1"));
     assert_eq!(
@@ -92,8 +92,8 @@ fn drafts_use_message_wrapper_and_send_endpoint() {
         serde_json::json!({"id": "d1", "message": {"raw": "cmF3"}})
     );
 
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client).send_draft_by_id("me", "d1");
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client).send_draft_by_id("me", "d1");
     assert_eq!(builder.request.method, Method::POST);
     assert_eq!(builder.request.url, format!("{BASE}/me/drafts/send"));
     assert_eq!(builder.body.unwrap(), serde_json::json!({"id": "d1"}));
@@ -101,8 +101,8 @@ fn drafts_use_message_wrapper_and_send_endpoint() {
 
 #[test]
 fn list_history_sets_required_and_repeated_params() {
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client)
         .list_history("me", "123")
         .history_types(HistoryType::MessageAdded)
         .history_types(HistoryType::LabelRemoved)
@@ -122,8 +122,8 @@ fn list_history_sets_required_and_repeated_params() {
 
 #[test]
 fn import_email_sets_options() {
-    let mut client = dummy_google_client();
-    let builder = GmailClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = GmailClient::new(&client)
         .import_email("me", MessageBody::new("cmF3"))
         .internal_date_source(InternalDateSource::DateHeader)
         .never_mark_spam(true);

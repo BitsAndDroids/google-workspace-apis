@@ -20,45 +20,25 @@ use axum::{
     response::{IntoResponse, Response},
     Router,
 };
-use google_workspace_apis::{
-    auth::{
-        client::{ClientCredentials, GoogleClient},
-        scopes::Scope,
-    },
-    utils::request::ApiError,
-};
-use tokio::sync::{Mutex, MutexGuard};
+use google_workspace_apis::{ApiError, ClientCredentials, GoogleClient, Scope};
+use tokio::sync::RwLock;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub google_client: Arc<Mutex<Option<GoogleClient>>>,
+    /// `None` until the OAuth flow has run. `GoogleClient` is cheap to clone and every clone
+    /// shares the same tokens, so handlers don't need to hold a lock while calling Google.
+    pub google_client: Arc<RwLock<Option<GoogleClient>>>,
     pub scopes: fn() -> Vec<Scope>,
 }
 
 impl AppState {
-    /// Locks the client. Returns [`AppError::NotAuthenticated`] if the OAuth flow hasn't run yet.
-    pub async fn client(&self) -> Result<ClientGuard<'_>, AppError> {
-        let guard = self.google_client.lock().await;
-        if guard.is_none() {
-            return Err(AppError::NotAuthenticated);
-        }
-        Ok(ClientGuard(guard))
-    }
-}
-
-/// A locked `GoogleClient`. Use `&mut *guard` wherever a `&mut GoogleClient` is expected.
-pub struct ClientGuard<'a>(MutexGuard<'a, Option<GoogleClient>>);
-
-impl std::ops::Deref for ClientGuard<'_> {
-    type Target = GoogleClient;
-    fn deref(&self) -> &GoogleClient {
-        self.0.as_ref().expect("checked in AppState::client")
-    }
-}
-
-impl std::ops::DerefMut for ClientGuard<'_> {
-    fn deref_mut(&mut self) -> &mut GoogleClient {
-        self.0.as_mut().expect("checked in AppState::client")
+    /// Returns the client. Returns [`AppError::NotAuthenticated`] if the OAuth flow hasn't run yet.
+    pub async fn client(&self) -> Result<GoogleClient, AppError> {
+        self.google_client
+            .read()
+            .await
+            .clone()
+            .ok_or(AppError::NotAuthenticated)
     }
 }
 
@@ -84,7 +64,7 @@ impl IntoResponse for AppError {
                 "Not authenticated, visit /api/v1/google/auth first",
             )
                 .into_response(),
-            AppError::Api(ApiError::HttpError { status, body }) => (
+            AppError::Api(ApiError::HttpError { status, body, .. }) => (
                 StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
                 body,
             )
@@ -104,7 +84,7 @@ pub type AppResult<T> = Result<T, AppError>;
 pub async fn serve(api_routes: Router<AppState>, scopes: fn() -> Vec<Scope>) {
     dotenvy::dotenv().expect("Missing .env file, see .env-example");
     let state = AppState {
-        google_client: Arc::new(Mutex::new(None)),
+        google_client: Arc::new(RwLock::new(None)),
         scopes,
     };
     let google_routes = Router::new()
@@ -137,26 +117,19 @@ async fn handle_oauth_redirect(
     let code = params
         .get("code")
         .ok_or((StatusCode::BAD_REQUEST, "Missing code".to_string()))?;
-    let client_id = dotenvy::var("google_client_id").unwrap();
-    let client_secret = dotenvy::var("google_client_secret").unwrap();
-    let redirect_uri = dotenvy::var("google_redirect_uri").unwrap();
-
-    let access_token = google_workspace_apis::auth::get_acces_token(
-        code,
-        &client_secret,
-        &client_id,
-        &redirect_uri,
-    )
-    .await
-    .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?;
-
-    let credentials = ClientCredentials {
-        client_id,
-        client_secret,
-        redirect_uri,
-        refresh_token: access_token.refresh_token.clone(),
-    };
-    // `true` enables automatic access token refreshes.
-    *state.google_client.lock().await = Some(GoogleClient::new(credentials, access_token, true));
+    let credentials = ClientCredentials::new(
+        dotenvy::var("google_client_id").unwrap(),
+        dotenvy::var("google_client_secret").unwrap(),
+        dotenvy::var("google_redirect_uri").unwrap(),
+    );
+    // Exchanges the code for tokens. The client refreshes its access token automatically.
+    let client = GoogleClient::from_auth_code(credentials, code)
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?;
+    client.add_token_refresh_handler(|token: &google_workspace_apis::ClientTokenData| {
+        // Persist the token here to restore the client later with `GoogleClient::builder`.
+        println!("Access token refreshed, valid until {}", token.expires_on);
+    });
+    *state.google_client.write().await = Some(client);
     Ok("Authorized, you can now call the API routes")
 }

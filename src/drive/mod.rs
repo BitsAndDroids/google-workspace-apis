@@ -9,25 +9,28 @@
 //!
 //! # Examples
 //!
-//! ```rust
+//! ```no_run
 //! use google_workspace_apis::drive::prelude::*;
+//! # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
 //!
-//! let files = DriveClient::new(&mut client)
+//! let files = DriveClient::new(client)
 //!     .list_files()
 //!     .query("mimeType = 'application/pdf'")
 //!     .page_size(10)
 //!     .request()
 //!     .await?;
 //!
-//! let content = DriveClient::new(&mut client)
+//! let content = DriveClient::new(client)
 //!     .get_file("file_id")
 //!     .download()
 //!     .await?;
 //!
-//! let created = DriveClient::new(&mut client)
+//! let created = DriveClient::new(client)
 //!     .create_file(File { name: Some("hello.txt".into()), ..Default::default() })
 //!     .upload(b"Hello world", "text/plain")
 //!     .await?;
+//! # Ok(())
+//! # }
 //! ```
 
 /// Request builders for the Drive API.
@@ -38,7 +41,10 @@ pub mod types;
 #[cfg(test)]
 mod request_tests;
 
+/// Everything needed to build Drive requests.
 pub mod prelude {
     pub use super::requests::*;
     pub use super::types::*;
+    pub use crate::auth::client::GoogleClient;
+    pub use crate::utils::request::{ApiError, Paginated, SuccessResult};
 }

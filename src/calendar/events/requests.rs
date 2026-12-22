@@ -1,8 +1,15 @@
 use crate::{
     auth::client::GoogleClient,
     calendar::events::types::{CreateEventRequest, EventDateTime},
-    utils::request::{ApiError, PaginationRequestTrait, Request, SuccessResult, TimeRequestTrait},
+    utils::{
+        path::encode_segment,
+        request::{
+            ApiError, Paginated, PaginationRequestTrait, Request, SuccessResult, TimeRequestTrait,
+        },
+    },
 };
+
+const BASE_URL: &str = "https://www.googleapis.com/calendar/v3";
 
 use chrono::DateTime;
 use reqwest::Method;
@@ -49,54 +56,58 @@ pub struct CalendarEventsClient<'a, T = Uninitialized> {
 /// This provides the entry points to initialize the client for specific operations.
 impl<'a> CalendarEventsClient<'a, Uninitialized> {
     /// Creates a new calendar events client using the provided Google client for authentication.
-    pub fn new(client: &'a mut GoogleClient) -> Self {
+    pub fn new(client: &'a GoogleClient) -> Self {
         Self {
             request: Request::new(client),
             event: None,
             _mode: std::marker::PhantomData,
         }
     }
-    /// Get a list of events from the specified calendar.
-    /// # Examples
-    ///  
-    /// `Axum is used in this example, but it can be adapted to other frameworks like Actix or
-    /// Rocket.`
-    ///  
-    /// ``` rust
-    /// #[axum::debug_handler]
-    /// pub async fn get_birtday_events(State(state): State<AppState>) -> Json<EventResponse> {
-    ///     //GoogleClient is stored in the AppState wrapped in a Arc<Mutex>
-    ///     let google_client_guard = state.google_client.lock().await;
-    ///     let client = google_client_guard.as_ref().unwrap();
-    ///     let events = EventRequestBuilder::new(client)
-    ///         .get_events("primary")
-    ///         .single_events(true)
-    ///         .event_type(EventType::Birthday)
-    ///         .max_results(10)
-    ///         .order_by(google_workspace_apis::calendar::events::requests::EventOrderBy::StartTime)
-    ///         //To avoid retrieving past events we set the time_min to now
-    ///         .time_min(chrono::Utc::now())
-    ///         //Since we retrieve single events get all birthdays for the next year
-    ///         //To avoid retrieving the same birthday multiple times
-    ///         .time_max(chrono::Utc::now() + chrono::Duration::days(365))
-    ///         .request()
-    ///         .await
-    ///         .unwrap();
-    ///
-    ///     Json(events.result.items.into())
-    /// }
-    /// ```
-    pub fn get_events(self, calendar_id: &str) -> CalendarEventsClient<'a, EventListMode> {
+
+    fn into_mode<M>(
+        self,
+        method: Method,
+        url: String,
+        event: Option<EventRequest>,
+    ) -> CalendarEventsClient<'a, M> {
         let mut builder = CalendarEventsClient {
             request: self.request,
-            event: None,
+            event,
             _mode: std::marker::PhantomData,
         };
-        builder.request.url = "https://www.googleapis.com/calendar/v3/calendars/".to_string()
-            + calendar_id
-            + "/events";
-        builder.request.method = reqwest::Method::GET;
+        builder.request.url = url;
+        builder.request.method = method;
         builder
+    }
+
+    /// Lists the events of a calendar. Use `"primary"` as `calendar_id` for the user's main
+    /// calendar.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use google_workspace_apis::{calendar::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
+    /// // All birthdays in the next year, ordered by date.
+    /// let events = CalendarEventsClient::new(client)
+    ///     .list_events("primary")
+    ///     .single_events(true)
+    ///     .event_type(EventType::Birthday)
+    ///     .order_by(EventOrderBy::StartTime)
+    ///     .time_min(chrono::Utc::now())
+    ///     .time_max(chrono::Utc::now() + chrono::Duration::days(365))
+    ///     .request_all()
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn list_events(self, calendar_id: &str) -> CalendarEventsClient<'a, EventListMode> {
+        self.into_mode(Method::GET, events_url(calendar_id), None)
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `list_events`")]
+    pub fn get_events(self, calendar_id: &str) -> CalendarEventsClient<'a, EventListMode> {
+        self.list_events(calendar_id)
     }
 
     /// Creates a new event in the specified calendar.
@@ -107,164 +118,124 @@ impl<'a> CalendarEventsClient<'a, Uninitialized> {
     /// * `start` - The start time information for the event
     /// * `end` - The end time information for the event
     ///
-    /// # Returns
+    /// # Examples
     ///
-    /// A builder configured for inserting a new event
-    ///
-    /// #Examples
-    ///  
-    /// `Axum is used in this example, but it can be adapted to other frameworks like Actix or
-    /// Rocket.`
-    ///  
-    /// ```rust
-    /// pub async fn insert_new_event(State(state): State<AppState>) {
-    ///     let mut google_client_guard = state.google_client.lock().await;
-    ///     let client = google_client_guard.as_mut().unwrap();
-    ///     let start: EventDateTime = EventDateTime {
-    ///         date: Some("2025-07-28".to_string()),
-    ///         date_time: None,
-    ///         time_zone: None,
-    ///     };
-    ///     let end: EventDateTime = EventDateTime {
-    ///         date: Some("2025-07-28".to_string()),
-    ///         date_time: None,
-    ///         time_zone: None,
-    ///     };
-    ///     CalendarEventsClient::new(client)
-    ///         .insert_event("calendar_id", start, end)
-    ///         .set_summary("test_insert")
-    ///         .set_description("new event")
-    ///         .request()
-    ///         .await;
-    /// }
+    /// ```no_run
+    /// # use google_workspace_apis::{calendar::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
+    /// let day = EventDateTime {
+    ///     date: Some("2025-07-28".to_string()),
+    ///     date_time: None,
+    ///     time_zone: None,
+    /// };
+    /// let event = CalendarEventsClient::new(client)
+    ///     .insert_event("primary", day.clone(), day)
+    ///     .set_summary("Team offsite")
+    ///     .set_description("Bring a laptop")
+    ///     .request()
+    ///     .await?
+    ///     .result;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn insert_event(
         self,
         calendar_id: &str,
         start: EventDateTime,
         end: EventDateTime,
     ) -> CalendarEventsClient<'a, EventInsertMode> {
-        let mut builder = CalendarEventsClient {
-            request: self.request,
-            event: Some(EventRequest::Create(CreateEventRequest::new(start, end))),
-            _mode: std::marker::PhantomData,
-        };
-        builder.request.url =
-            format!("https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events",);
-        builder.request.method = Method::POST;
-        builder
+        self.into_mode(
+            Method::POST,
+            events_url(calendar_id),
+            Some(EventRequest::Create(CreateEventRequest::new(start, end))),
+        )
     }
 
-    /// Patches a specific event in the specified calendar.
+    /// Patches a specific event in the specified calendar. Only the fields set on the builder
+    /// are changed.
     ///
-    /// # Arguments
+    /// # Examples
     ///
-    /// * `calendar_id` - The ID of the calendar where the event is located
-    /// * `event_id` - The ID of the event to modify
-    ///
-    /// # Returns
-    ///
-    /// A builder configured for patching an existing event
-    ///  
-    ///  # Examples
-    ///   
-    /// `Axum is used in this example, but it can be adapted to other frameworks like Actix or
-    /// Rocket.`
-    ///
-    /// ``` rust
-    ///     async fn update_event(State(state): State<AppState>) {
-    ///     let mut google_client_guard = state.google_client.lock().await;
-    ///     let client = google_client_guard.as_mut().unwrap();
-    ///     CalendarEventsClient::new(client)
-    ///      // Main callendar can be targetd by the string "primary" as id
-    ///      .patch_event("calendar_id", "event_id")
-    ///      .set_summary("New summary/title")
-    ///      .set_description("New description")
-    ///      .request()
-    ///      .await
-    ///      .unwrap();
-    ///     }
+    /// ```no_run
+    /// # use google_workspace_apis::{calendar::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
+    /// CalendarEventsClient::new(client)
+    ///     .patch_event("primary", "event_id")
+    ///     .set_summary("New summary")
+    ///     .set_description("New description")
+    ///     .request()
+    ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn patch_event(
         self,
         calendar_id: &str,
         event_id: &str,
     ) -> CalendarEventsClient<'a, EventPatchMode> {
-        let mut builder = CalendarEventsClient {
-            request: self.request,
-            event: Some(EventRequest::Patch(PatchEventRequest::default())),
-            _mode: std::marker::PhantomData,
-        };
-        builder.request.url = format!(
-            "https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{event_id}"
-        );
-        builder.request.method = Method::PATCH;
-        builder
+        self.into_mode(
+            Method::PATCH,
+            event_url(calendar_id, event_id),
+            Some(EventRequest::Patch(PatchEventRequest::default())),
+        )
     }
 
     /// Returns a single event by its ID.
     ///
     /// # Examples
     ///
-    /// `Axum is used in this example, but it can be adapted to other frameworks like Actix or
-    /// Rocket.`
-    ///
-    /// ```rust
-    /// async fn get_event(State(state): State<AppState>, Path(event_id): Path<String>) -> Json<Event> {
-    ///     let mut google_client_guard = state.google_client.lock().await;
-    ///     let client = google_client_guard.as_mut().unwrap();
-    ///     let res = CalendarEventsClient::new(client)
-    ///         .get_event("primary", &event_id)
-    ///         .request()
-    ///         .await
-    ///         .unwrap();
-    ///     Json(res.result)
-    /// }
+    /// ```no_run
+    /// # use google_workspace_apis::{calendar::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
+    /// let event = CalendarEventsClient::new(client)
+    ///     .get_event("primary", "event_id")
+    ///     .request()
+    ///     .await?
+    ///     .result;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_event(
         self,
         calendar_id: &str,
         event_id: &str,
     ) -> CalendarEventsClient<'a, EventGetMode> {
-        let mut builder = CalendarEventsClient {
-            request: self.request,
-            event: None,
-            _mode: std::marker::PhantomData,
-        };
-        builder.request.url = format!(
-            "https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{event_id}"
-        );
-        builder.request.method = Method::GET;
-        builder
+        self.into_mode(Method::GET, event_url(calendar_id, event_id), None)
     }
 
     /// Deletes an event.
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{calendar::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// CalendarEventsClient::new(client)
     ///     .delete_event("primary", "event_id")
     ///     .send_updates("all")
     ///     .request()
-    ///     .await
-    ///     .unwrap();
+    ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_event(
         self,
         calendar_id: &str,
         event_id: &str,
     ) -> CalendarEventsClient<'a, EventDeleteMode> {
-        let mut builder = CalendarEventsClient {
-            request: self.request,
-            event: None,
-            _mode: std::marker::PhantomData,
-        };
-        builder.request.url = format!(
-            "https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{event_id}"
-        );
-        builder.request.method = Method::DELETE;
-        builder
+        self.into_mode(Method::DELETE, event_url(calendar_id, event_id), None)
     }
+}
+
+fn events_url(calendar_id: &str) -> String {
+    format!(
+        "{BASE_URL}/calendars/{}/events",
+        encode_segment(calendar_id)
+    )
+}
+
+fn event_url(calendar_id: &str, event_id: &str) -> String {
+    format!("{}/{}", events_url(calendar_id), encode_segment(event_id))
 }
 
 /// Event ordering options for Google Calendar events.
@@ -282,11 +253,8 @@ impl EventOrderBy {
     }
 }
 
-/** Event types for Google Calendar events.
-* These are used to filter events when making requests.
-* See [Google Calendar API
-* documentation](https://developers.google.com/calendar/api/v3/reference/events
-*/
+/// Event types for Google Calendar events, used to filter events when making requests.
+/// See the [Google Calendar API documentation](https://developers.google.com/calendar/api/v3/reference/events).
 pub enum EventType {
     Birthday,
     Default,
@@ -305,6 +273,18 @@ impl EventType {
             EventType::OutOfOffice => "outOfOffice",
             EventType::WorkingLocation => "workingLocation",
         }
+    }
+}
+
+impl Paginated for EventList {
+    type Item = Event;
+
+    fn next_page_token(&self) -> Option<&str> {
+        Some(self.next_page_token.as_str()).filter(|t| !t.is_empty())
+    }
+
+    fn into_items(self) -> Vec<Event> {
+        self.items
     }
 }
 
@@ -400,13 +380,18 @@ impl<'a> CalendarEventsClient<'a, EventListMode> {
     }
 
     /// Returns a request result for getting a list of events from the specified calendar.
-    pub async fn request(&mut self) -> Result<SuccessResult<EventList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<EventList>, ApiError> {
         self.make_request().await
+    }
+
+    /// Requests every page and returns the events of all pages.
+    pub async fn request_all(self) -> Result<Vec<Event>, ApiError> {
+        self.request.execute_all::<EventList>().await
     }
 }
 
 impl<'a, T> CalendarEventsClient<'a, T> {
-    pub(super) async fn make_request<R>(&mut self) -> Result<SuccessResult<R>, ApiError>
+    pub(super) async fn make_request<R>(mut self) -> Result<SuccessResult<R>, ApiError>
     where
         R: DeserializeOwned,
     {
@@ -459,26 +444,28 @@ impl<'a> CalendarEventsClient<'a, EventInsertMode> {
     ///
     /// # Arguments
     ///
-    /// * `type_` - The EventType to set for the event
-    ///
-    /// pub enum EventType {
-    ///    Birthday,
-    ///    Default,
-    ///    FocusTime,
-    ///    FromGmail,
-    ///    OutOfOffice,
-    /// }
+    /// * `event_type` - The EventType to set for the event
+    pub fn set_event_type(self, event_type: EventType) -> Self {
+        self.modify_event(|event| event.event_type = Some(event_type.as_str().to_string()))
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `set_event_type`")]
     pub fn set_type(self, type_: EventType) -> Self {
-        self.modify_event(|event| event.event_type = Some(type_.as_str().to_string()))
+        self.set_event_type(type_)
     }
 
     /// Sets the birthday properties for the event.
     ///
     /// # Arguments
     ///
-    /// * `birtday_properties` - The BirthdayProperties to set for the event
-    pub fn set_birtday_properties(self, birtday_properties: BirthdayProperties) -> Self {
-        self.modify_event(|event| event.birthday_properties = Some(birtday_properties))
+    /// * `birthday_properties` - The BirthdayProperties to set for the event
+    pub fn set_birthday_properties(self, birthday_properties: BirthdayProperties) -> Self {
+        self.modify_event(|event| event.birthday_properties = Some(birthday_properties))
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `set_birthday_properties`")]
+    pub fn set_birtday_properties(self, birthday_properties: BirthdayProperties) -> Self {
+        self.set_birthday_properties(birthday_properties)
     }
 
     /// Sets the color ID for the event.
@@ -547,13 +534,27 @@ impl<'a> CalendarEventsClient<'a, EventInsertMode> {
         self.modify_event(|event| event.recurrence = recurrence)
     }
 
+    /// Guests who should receive notifications about the creation of the new event:
+    /// `"all"`, `"externalOnly"` or `"none"`.
+    pub fn send_updates(mut self, send: &str) -> Self {
+        self.request.set_param("sendUpdates", send);
+        self
+    }
+
+    /// Version number of conference data supported by the API client (0 or 1). Version 1
+    /// enables creating new conferences using `conferenceData.createRequest`.
+    pub fn conference_data_version(mut self, version: u8) -> Self {
+        self.request.set_param("conferenceDataVersion", version);
+        self
+    }
+
     /// Executes the request to create the event.
     ///
     /// # Returns
     ///
     /// * `Ok(SuccessResult<Event>)` - The created event if successful
     /// * `Err(ApiError)` - If the request failed or the API returned an error status
-    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Event>, ApiError> {
         self.make_request().await
     }
 
@@ -609,7 +610,7 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
     ///
     /// # Arguments
     ///
-    /// * `attendees` - Vec<EventAttendee>
+    /// * `attendees` - `Vec<EventAttendee>`
     ///  
     /// This will overwrite the existing attendee list.
     /// Previous entries aren't appended
@@ -631,14 +632,6 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
     /// # Arguments
     ///
     /// * `event_type` - the new EventType
-    ///  
-    /// pub enum EventType {
-    ///    Birthday,
-    ///    Default,
-    ///    FocusTime,
-    ///    FromGmail,
-    ///    OutOfOffice,
-    /// }
     pub fn set_event_type(self, event_type: EventType) -> Self {
         self.modify_event(|event| event.event_type = Some(event_type.as_str().to_string()))
     }
@@ -711,9 +704,9 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
     ///
     /// # Arguments
     ///
-    /// * `recurrence` - Vec<String>
+    /// * `recurrence` - `Vec<String>`
     ///  
-    /// This will overwrite the existing attendee list.
+    /// This will overwrite the existing recurrence rules.
     /// Previous entries aren't appended
     pub fn set_recurrence(self, recurrence: Vec<String>) -> Self {
         self.modify_event(|event| event.recurrence = recurrence)
@@ -725,8 +718,7 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
     ///
     /// * `reminders` - EventReminders
     ///  
-    /// This will overwrite the existing attendee list.
-    /// Previous entries aren't appended
+    /// This will overwrite the existing reminders.
     pub fn set_reminders(self, reminders: EventReminders) -> Self {
         self.modify_event(|event| event.reminders = Some(reminders))
     }
@@ -760,16 +752,21 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
         self.modify_event(|event| event.status = Some(status.to_string()))
     }
 
-    /// Patch the transparancy field
+    /// Patch the transparency field
     ///
     /// # Arguments
     ///
-    /// * `transparancy` - &str
+    /// * `transparency` - &str
     ///
-    /// Options are "opaque" (does block time on the calendar) or "transparant" (does not block
-    /// time on the calendar)"
+    /// Options are "opaque" (does block time on the calendar) or "transparent" (does not block
+    /// time on the calendar)
+    pub fn set_transparency(self, transparency: &str) -> Self {
+        self.modify_event(|event| event.transparency = Some(transparency.to_string()))
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `set_transparency`")]
     pub fn set_transparancy(self, transparancy: &str) -> Self {
-        self.modify_event(|event| event.transparency = Some(transparancy.to_string()))
+        self.set_transparency(transparancy)
     }
 
     /// Patch the visibility field
@@ -793,53 +790,47 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
         self.modify_event(|event| event.working_location_properties = Some(properties))
     }
 
-    /// Set the query parameter sendUpdates
-    ///
-    /// # Arguments
-    ///
-    /// * `send` - &str
-    ///
-    /// options are "all", "externalOnly", "none"
-    pub fn set_send_updates(mut self, send: &str) -> Self {
-        self.request
-            .params
-            .insert("sendUpdates".to_string(), send.to_string());
+    /// Guests who should receive notifications about the event update:
+    /// `"all"`, `"externalOnly"` or `"none"`.
+    pub fn send_updates(mut self, send: &str) -> Self {
+        self.request.set_param("sendUpdates", send);
         self
     }
 
-    /// Set the conference data version query parameter
-    ///  
-    ///`Version number of conference data supported by the API client.
-    ///Version 0 assumes no conference data support and ignores conference data in the event's body.
-    ///Version 1 enables support for copying of ConferenceData as well as for creating new conferences using the createRequest field of conferenceData.
-    ///The default is 0. Acceptable values are 0 to 1, inclusive.`
-    pub fn set_conference_data_version(mut self, v: i8) -> Self {
-        self.request
-            .params
-            .insert("conferenceDataVersion".to_string(), v.to_string());
+    /// Version number of conference data supported by the API client (0 or 1). Version 0
+    /// ignores conference data in the event's body, version 1 enables copying `conferenceData`
+    /// and creating new conferences using its `createRequest` field.
+    pub fn conference_data_version(mut self, version: u8) -> Self {
+        self.request.set_param("conferenceDataVersion", version);
         self
     }
-    /// Set the maxAttendees query parameter
-    ///  
-    ///`Whether API client performing operation supports event attachments.
-    ///Optional.
-    ///The default is False.`
+
+    /// Whether the API client performing the operation supports event attachments.
     pub fn support_attachments(mut self, support: bool) -> Self {
-        self.request
-            .params
-            .insert("supportAttachments".to_string(), support.to_string());
+        self.request.set_param("supportAttachments", support);
         self
     }
 
-    /// Set the maxAttendees query parameter
-    /// `The maximum number of attendees to include in the response.
-    /// If there are more than the specified number of attendees, only the participant is returned.
-    /// Optional.`
-    pub fn set_max_attendees(mut self, v: i16) -> Self {
-        self.request
-            .params
-            .insert("maxAttendees".to_string(), v.to_string());
+    /// The maximum number of attendees to include in the response. If there are more, only the
+    /// participant is returned.
+    pub fn max_attendees(mut self, max: i64) -> Self {
+        self.request.set_param("maxAttendees", max);
         self
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `send_updates`")]
+    pub fn set_send_updates(self, send: &str) -> Self {
+        self.send_updates(send)
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `conference_data_version`")]
+    pub fn set_conference_data_version(self, v: i8) -> Self {
+        self.conference_data_version(v as u8)
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `max_attendees`")]
+    pub fn set_max_attendees(self, v: i16) -> Self {
+        self.max_attendees(v.into())
     }
 
     fn modify_event<F>(mut self, modifier: F) -> Self
@@ -858,7 +849,7 @@ impl<'a> CalendarEventsClient<'a, EventPatchMode> {
     ///
     /// * `Ok(SuccessResult<Event>)` - The patched event if successful
     /// * `Err(ApiError)` - If the request failed or the API returned an error status
-    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Event>, ApiError> {
         self.make_request().await
     }
 }
@@ -869,7 +860,7 @@ impl<'a> CalendarEventsClient<'a, EventDeleteMode> {
     /// # Returns
     ///
     /// * `Err(ApiError::HttpError)` - If the event could not be deleted
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.make_request().await
     }
 
@@ -889,7 +880,7 @@ impl<'a> CalendarEventsClient<'a, EventDeleteMode> {
 
 impl<'a> CalendarEventsClient<'a, EventGetMode> {
     /// Executes the request to retrieve the event.
-    pub async fn request(&mut self) -> Result<SuccessResult<Event>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Event>, ApiError> {
         self.make_request().await
     }
 

@@ -1,16 +1,20 @@
 // Generated from the discovery document; see the module documentation.
-#![allow(clippy::too_many_arguments)]
+#![allow(clippy::too_many_arguments, unused_imports)]
 #![allow(
     rustdoc::bare_urls,
     rustdoc::invalid_html_tags,
     rustdoc::broken_intra_doc_links
 )]
+#![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items)]
 use reqwest::Method;
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::{
     auth::client::GoogleClient,
-    utils::request::{ApiError, Request, SuccessResult},
+    utils::{
+        path::{encode_path, encode_segment},
+        request::{ApiError, Paginated, Request, SuccessResult},
+    },
 };
 
 #[allow(unused_imports)]
@@ -162,7 +166,7 @@ pub struct DriveClient<'a, T = Uninitialized, B = ()> {
 
 impl<'a> DriveClient<'a, Uninitialized, ()> {
     /// Creates a new client using the provided Google client for authentication.
-    pub fn new(client: &'a mut GoogleClient) -> Self {
+    pub fn new(client: &'a GoogleClient) -> Self {
         Self {
             request: Request::new(client),
             body: None,
@@ -192,11 +196,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_about()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_about(self) -> DriveClient<'a, AboutGetMode, ()> {
         self.into_mode(Method::GET, format!("{BASE_URL}about"), None)
@@ -213,11 +222,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_access_proposal("file_id", "proposal_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_access_proposal(
         self,
@@ -226,7 +240,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, AccessproposalsGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/accessproposals/{proposal_id}"),
+            format!(
+                "{BASE_URL}files/{}/accessproposals/{}",
+                encode_segment(file_id),
+                encode_segment(proposal_id)
+            ),
             None,
         )
     }
@@ -241,11 +259,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_access_proposals("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_access_proposals(
         self,
@@ -253,7 +276,10 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, AccessproposalsListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/accessproposals"),
+            format!(
+                "{BASE_URL}files/{}/accessproposals",
+                encode_segment(file_id)
+            ),
             None,
         )
     }
@@ -270,11 +296,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .resolve_access_proposal("file_id", "proposal_id", ResolveAccessProposalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn resolve_access_proposal(
         self,
@@ -284,7 +315,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, AccessproposalsResolveMode, ResolveAccessProposalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/accessproposals/{proposal_id}:resolve"),
+            format!(
+                "{BASE_URL}files/{}/accessproposals/{}:resolve",
+                encode_segment(file_id),
+                encode_segment(proposal_id)
+            ),
             Some(resolve_access_proposal_request),
         )
     }
@@ -301,11 +336,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .approve_approval("file_id", "approval_id", ApproveApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn approve_approval(
         self,
@@ -315,7 +355,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsApproveMode, ApproveApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}:approve"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}:approve",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             Some(approve_approval_request),
         )
     }
@@ -332,11 +376,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .cancel_approval("file_id", "approval_id", CancelApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn cancel_approval(
         self,
@@ -346,7 +395,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsCancelMode, CancelApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}:cancel"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}:cancel",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             Some(cancel_approval_request),
         )
     }
@@ -363,11 +416,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .comment_approval("file_id", "approval_id", CommentApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn comment_approval(
         self,
@@ -377,7 +435,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsCommentMode, CommentApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}:comment"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}:comment",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             Some(comment_approval_request),
         )
     }
@@ -394,11 +456,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .decline_approval("file_id", "approval_id", DeclineApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn decline_approval(
         self,
@@ -408,7 +475,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsDeclineMode, DeclineApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}:decline"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}:decline",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             Some(decline_approval_request),
         )
     }
@@ -424,11 +495,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_approval("file_id", "approval_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_approval(
         self,
@@ -437,7 +513,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             None,
         )
     }
@@ -452,16 +532,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_approvals("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_approvals(self, file_id: &str) -> DriveClient<'a, ApprovalsListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/approvals"),
+            format!("{BASE_URL}files/{}/approvals", encode_segment(file_id)),
             None,
         )
     }
@@ -478,11 +563,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .reassign_approval("file_id", "approval_id", ReassignApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn reassign_approval(
         self,
@@ -492,7 +582,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsReassignMode, ReassignApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals/{approval_id}:reassign"),
+            format!(
+                "{BASE_URL}files/{}/approvals/{}:reassign",
+                encode_segment(file_id),
+                encode_segment(approval_id)
+            ),
             Some(reassign_approval_request),
         )
     }
@@ -508,11 +602,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .start_approval("file_id", StartApprovalRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn start_approval(
         self,
@@ -521,7 +620,10 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, ApprovalsStartMode, StartApprovalRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/approvals:start"),
+            format!(
+                "{BASE_URL}files/{}/approvals:start",
+                encode_segment(file_id)
+            ),
             Some(start_approval_request),
         )
     }
@@ -536,14 +638,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_app("app_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_app(self, app_id: &str) -> DriveClient<'a, AppsGetMode, ()> {
-        self.into_mode(Method::GET, format!("{BASE_URL}apps/{app_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{BASE_URL}apps/{}", encode_segment(app_id)),
+            None,
+        )
     }
 
     /// Lists a user's installed apps. For more information, see [Return user info](https://developers.google.com/workspace/drive/api/guides/user-info).
@@ -552,11 +663,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_apps()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_apps(self) -> DriveClient<'a, AppsListMode, ()> {
         self.into_mode(Method::GET, format!("{BASE_URL}apps"), None)
@@ -568,11 +684,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_changes_start_page_token()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_changes_start_page_token(self) -> DriveClient<'a, ChangesGetStartPageTokenMode, ()> {
         self.into_mode(
@@ -592,11 +713,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_changes("page_token")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_changes(self, page_token: &str) -> DriveClient<'a, ChangesListMode, ()> {
         let mut builder = self.into_mode(Method::GET, format!("{BASE_URL}changes"), None);
@@ -615,11 +741,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .watch_changes("page_token", Channel::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn watch_changes(
         self,
@@ -645,11 +776,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .stop_channel(Channel::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn stop_channel(self, channel: Channel) -> DriveClient<'a, ChannelsStopMode, Channel> {
         self.into_mode(
@@ -670,11 +806,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_comment("file_id", Comment::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_comment(
         self,
@@ -683,7 +824,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, CommentsCreateMode, Comment> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/comments"),
+            format!("{BASE_URL}files/{}/comments", encode_segment(file_id)),
             Some(comment),
         )
     }
@@ -699,11 +840,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_comment("file_id", "comment_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_comment(
         self,
@@ -712,7 +858,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, CommentsDeleteMode, ()> {
         self.into_mode(
             Method::DELETE,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id)
+            ),
             None,
         )
     }
@@ -728,11 +878,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_comment("file_id", "comment_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_comment(
         self,
@@ -741,7 +896,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, CommentsGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id)
+            ),
             None,
         )
     }
@@ -756,16 +915,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_comments("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_comments(self, file_id: &str) -> DriveClient<'a, CommentsListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/comments"),
+            format!("{BASE_URL}files/{}/comments", encode_segment(file_id)),
             None,
         )
     }
@@ -782,11 +946,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_comment("file_id", "comment_id", Comment::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_comment(
         self,
@@ -796,7 +965,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, CommentsUpdateMode, Comment> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id)
+            ),
             Some(comment),
         )
     }
@@ -812,11 +985,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_drive("request_id", Drive::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_drive(
         self,
@@ -838,14 +1016,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_drive("drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_drive(self, drive_id: &str) -> DriveClient<'a, DrivesDeleteMode, ()> {
-        self.into_mode(Method::DELETE, format!("{BASE_URL}drives/{drive_id}"), None)
+        self.into_mode(
+            Method::DELETE,
+            format!("{BASE_URL}drives/{}", encode_segment(drive_id)),
+            None,
+        )
     }
 
     /// Gets a shared drive's metadata by ID. For more information, see [Manage shared drives](https://developers.google.com/workspace/drive/api/guides/manage-shareddrives).
@@ -858,14 +1045,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_drive("drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_drive(self, drive_id: &str) -> DriveClient<'a, DrivesGetMode, ()> {
-        self.into_mode(Method::GET, format!("{BASE_URL}drives/{drive_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{BASE_URL}drives/{}", encode_segment(drive_id)),
+            None,
+        )
     }
 
     /// Hides a shared drive from the default view. For more information, see [Manage shared drives](https://developers.google.com/workspace/drive/api/guides/manage-shareddrives).
@@ -878,16 +1074,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .hide_drive("drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn hide_drive(self, drive_id: &str) -> DriveClient<'a, DrivesHideMode, ()> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}drives/{drive_id}/hide"),
+            format!("{BASE_URL}drives/{}/hide", encode_segment(drive_id)),
             None,
         )
     }
@@ -898,11 +1099,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_drives()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_drives(self) -> DriveClient<'a, DrivesListMode, ()> {
         self.into_mode(Method::GET, format!("{BASE_URL}drives"), None)
@@ -918,16 +1124,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .unhide_drive("drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn unhide_drive(self, drive_id: &str) -> DriveClient<'a, DrivesUnhideMode, ()> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}drives/{drive_id}/unhide"),
+            format!("{BASE_URL}drives/{}/unhide", encode_segment(drive_id)),
             None,
         )
     }
@@ -943,11 +1154,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_drive("drive_id", Drive::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_drive(
         self,
@@ -956,7 +1172,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, DrivesUpdateMode, Drive> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}drives/{drive_id}"),
+            format!("{BASE_URL}drives/{}", encode_segment(drive_id)),
             Some(drive),
         )
     }
@@ -972,16 +1188,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .copy_file("file_id", File::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn copy_file(self, file_id: &str, file: File) -> DriveClient<'a, FilesCopyMode, File> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/copy"),
+            format!("{BASE_URL}files/{}/copy", encode_segment(file_id)),
             Some(file),
         )
     }
@@ -996,11 +1217,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_file(File::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_file(self, file: File) -> DriveClient<'a, FilesCreateMode, File> {
         self.into_mode(Method::POST, format!("{BASE_URL}files"), Some(file))
@@ -1016,14 +1242,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_file("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_file(self, file_id: &str) -> DriveClient<'a, FilesDeleteMode, ()> {
-        self.into_mode(Method::DELETE, format!("{BASE_URL}files/{file_id}"), None)
+        self.into_mode(
+            Method::DELETE,
+            format!("{BASE_URL}files/{}", encode_segment(file_id)),
+            None,
+        )
     }
 
     /// Downloads the content of a file. For more information, see [Download and export files](https://developers.google.com/workspace/drive/api/guides/manage-downloads). Operations are valid for 24 hours from the time of creation.
@@ -1036,16 +1271,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .download_file("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn download_file(self, file_id: &str) -> DriveClient<'a, FilesDownloadMode, ()> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/download"),
+            format!("{BASE_URL}files/{}/download", encode_segment(file_id)),
             None,
         )
     }
@@ -1056,11 +1296,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .empty_trash()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn empty_trash(self) -> DriveClient<'a, FilesEmptyTrashMode, ()> {
         self.into_mode(Method::DELETE, format!("{BASE_URL}files/trash"), None)
@@ -1077,11 +1322,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .export_file("file_id", "mime_type")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn export_file(
         self,
@@ -1090,7 +1340,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, FilesExportMode, ()> {
         let mut builder = self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/export"),
+            format!("{BASE_URL}files/{}/export", encode_segment(file_id)),
             None,
         );
         builder.request.set_param("mimeType", mime_type);
@@ -1103,11 +1353,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .generate_cse_token()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn generate_cse_token(self) -> DriveClient<'a, FilesGenerateCseTokenMode, ()> {
         self.into_mode(
@@ -1123,11 +1378,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .generate_file_ids()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn generate_file_ids(self) -> DriveClient<'a, FilesGenerateIdsMode, ()> {
         self.into_mode(Method::GET, format!("{BASE_URL}files/generateIds"), None)
@@ -1143,14 +1403,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_file("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_file(self, file_id: &str) -> DriveClient<'a, FilesGetMode, ()> {
-        self.into_mode(Method::GET, format!("{BASE_URL}files/{file_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{BASE_URL}files/{}", encode_segment(file_id)),
+            None,
+        )
     }
 
     ///  Lists the user's files. For more information, see [Search for files and folders](https://developers.google.com/workspace/drive/api/guides/search-files). This method accepts the `q` parameter, which is a search query combining one or more search terms. This method returns *all* files by default, including trashed files. If you don't want trashed files to appear in the list, use the `trashed=false` query parameter to remove trashed files from the results.
@@ -1159,11 +1428,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_files()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_files(self) -> DriveClient<'a, FilesListMode, ()> {
         self.into_mode(Method::GET, format!("{BASE_URL}files"), None)
@@ -1179,16 +1453,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_file_labels("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_file_labels(self, file_id: &str) -> DriveClient<'a, FilesListLabelsMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/listLabels"),
+            format!("{BASE_URL}files/{}/listLabels", encode_segment(file_id)),
             None,
         )
     }
@@ -1204,11 +1483,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .modify_file_labels("file_id", ModifyLabelsRequest::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn modify_file_labels(
         self,
@@ -1217,7 +1501,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, FilesModifyLabelsMode, ModifyLabelsRequest> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/modifyLabels"),
+            format!("{BASE_URL}files/{}/modifyLabels", encode_segment(file_id)),
             Some(modify_labels_request),
         )
     }
@@ -1233,16 +1517,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_file("file_id", File::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_file(self, file_id: &str, file: File) -> DriveClient<'a, FilesUpdateMode, File> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}files/{file_id}"),
+            format!("{BASE_URL}files/{}", encode_segment(file_id)),
             Some(file),
         )
     }
@@ -1258,11 +1547,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .watch_file("file_id", Channel::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn watch_file(
         self,
@@ -1271,7 +1565,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, FilesWatchMode, Channel> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/watch"),
+            format!("{BASE_URL}files/{}/watch", encode_segment(file_id)),
             Some(channel),
         )
     }
@@ -1286,14 +1580,23 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_operation("name")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_operation(self, name: &str) -> DriveClient<'a, OperationsGetMode, ()> {
-        self.into_mode(Method::GET, format!("{BASE_URL}operations/{name}"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{BASE_URL}operations/{}", encode_segment(name)),
+            None,
+        )
     }
 
     /// Creates a permission for a file or shared drive. For more information, see [Share files, folders, and drives](https://developers.google.com/workspace/drive/api/guides/manage-sharing). **Warning:** Concurrent permission modifications (such as update or delete) on the same file, folder, or shared drive aren't supported across any users or clients; only the last update is applied.
@@ -1307,11 +1610,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_permission("file_id", Permission::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_permission(
         self,
@@ -1320,7 +1628,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, PermissionsCreateMode, Permission> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/permissions"),
+            format!("{BASE_URL}files/{}/permissions", encode_segment(file_id)),
             Some(permission),
         )
     }
@@ -1336,11 +1644,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_permission("file_id", "permission_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_permission(
         self,
@@ -1349,7 +1662,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, PermissionsDeleteMode, ()> {
         self.into_mode(
             Method::DELETE,
-            format!("{BASE_URL}files/{file_id}/permissions/{permission_id}"),
+            format!(
+                "{BASE_URL}files/{}/permissions/{}",
+                encode_segment(file_id),
+                encode_segment(permission_id)
+            ),
             None,
         )
     }
@@ -1365,11 +1682,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_permission("file_id", "permission_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_permission(
         self,
@@ -1378,7 +1700,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, PermissionsGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/permissions/{permission_id}"),
+            format!(
+                "{BASE_URL}files/{}/permissions/{}",
+                encode_segment(file_id),
+                encode_segment(permission_id)
+            ),
             None,
         )
     }
@@ -1393,16 +1719,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_permissions("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_permissions(self, file_id: &str) -> DriveClient<'a, PermissionsListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/permissions"),
+            format!("{BASE_URL}files/{}/permissions", encode_segment(file_id)),
             None,
         )
     }
@@ -1419,11 +1750,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_permission("file_id", "permission_id", Permission::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_permission(
         self,
@@ -1433,7 +1769,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, PermissionsUpdateMode, Permission> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}files/{file_id}/permissions/{permission_id}"),
+            format!(
+                "{BASE_URL}files/{}/permissions/{}",
+                encode_segment(file_id),
+                encode_segment(permission_id)
+            ),
             Some(permission),
         )
     }
@@ -1450,11 +1790,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_reply("file_id", "comment_id", Reply::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_reply(
         self,
@@ -1464,7 +1809,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RepliesCreateMode, Reply> {
         self.into_mode(
             Method::POST,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}/replies"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}/replies",
+                encode_segment(file_id),
+                encode_segment(comment_id)
+            ),
             Some(reply),
         )
     }
@@ -1481,11 +1830,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_reply("file_id", "comment_id", "reply_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_reply(
         self,
@@ -1495,7 +1849,12 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RepliesDeleteMode, ()> {
         self.into_mode(
             Method::DELETE,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}/replies/{reply_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}/replies/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id),
+                encode_segment(reply_id)
+            ),
             None,
         )
     }
@@ -1512,11 +1871,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_reply("file_id", "comment_id", "reply_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_reply(
         self,
@@ -1526,7 +1890,12 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RepliesGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}/replies/{reply_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}/replies/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id),
+                encode_segment(reply_id)
+            ),
             None,
         )
     }
@@ -1542,11 +1911,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_replies("file_id", "comment_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_replies(
         self,
@@ -1555,7 +1929,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RepliesListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}/replies"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}/replies",
+                encode_segment(file_id),
+                encode_segment(comment_id)
+            ),
             None,
         )
     }
@@ -1573,11 +1951,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_reply("file_id", "comment_id", "reply_id", Reply::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_reply(
         self,
@@ -1588,7 +1971,12 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RepliesUpdateMode, Reply> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}files/{file_id}/comments/{comment_id}/replies/{reply_id}"),
+            format!(
+                "{BASE_URL}files/{}/comments/{}/replies/{}",
+                encode_segment(file_id),
+                encode_segment(comment_id),
+                encode_segment(reply_id)
+            ),
             Some(reply),
         )
     }
@@ -1604,11 +1992,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_revision("file_id", "revision_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn delete_revision(
         self,
@@ -1617,7 +2010,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RevisionsDeleteMode, ()> {
         self.into_mode(
             Method::DELETE,
-            format!("{BASE_URL}files/{file_id}/revisions/{revision_id}"),
+            format!(
+                "{BASE_URL}files/{}/revisions/{}",
+                encode_segment(file_id),
+                encode_segment(revision_id)
+            ),
             None,
         )
     }
@@ -1633,11 +2030,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_revision("file_id", "revision_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_revision(
         self,
@@ -1646,7 +2048,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RevisionsGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/revisions/{revision_id}"),
+            format!(
+                "{BASE_URL}files/{}/revisions/{}",
+                encode_segment(file_id),
+                encode_segment(revision_id)
+            ),
             None,
         )
     }
@@ -1661,16 +2067,21 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_revisions("file_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn list_revisions(self, file_id: &str) -> DriveClient<'a, RevisionsListMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}files/{file_id}/revisions"),
+            format!("{BASE_URL}files/{}/revisions", encode_segment(file_id)),
             None,
         )
     }
@@ -1687,11 +2098,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_revision("file_id", "revision_id", Revision::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn update_revision(
         self,
@@ -1701,7 +2117,11 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, RevisionsUpdateMode, Revision> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}files/{file_id}/revisions/{revision_id}"),
+            format!(
+                "{BASE_URL}files/{}/revisions/{}",
+                encode_segment(file_id),
+                encode_segment(revision_id)
+            ),
             Some(revision),
         )
     }
@@ -1717,11 +2137,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .create_team_drive("request_id", TeamDrive::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     #[deprecated(note = "Deprecated: Use `drives.create` instead.")]
     pub fn create_team_drive(
@@ -1748,11 +2173,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .delete_team_drive("team_drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     #[deprecated(note = "Deprecated: Use `drives.delete` instead.")]
     pub fn delete_team_drive(
@@ -1761,7 +2191,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, TeamdrivesDeleteMode, ()> {
         self.into_mode(
             Method::DELETE,
-            format!("{BASE_URL}teamdrives/{team_drive_id}"),
+            format!("{BASE_URL}teamdrives/{}", encode_segment(team_drive_id)),
             None,
         )
     }
@@ -1776,17 +2206,22 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .get_team_drive("team_drive_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     #[deprecated(note = "Deprecated: Use `drives.get` instead.")]
     pub fn get_team_drive(self, team_drive_id: &str) -> DriveClient<'a, TeamdrivesGetMode, ()> {
         self.into_mode(
             Method::GET,
-            format!("{BASE_URL}teamdrives/{team_drive_id}"),
+            format!("{BASE_URL}teamdrives/{}", encode_segment(team_drive_id)),
             None,
         )
     }
@@ -1797,11 +2232,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .list_team_drives()
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     #[deprecated(note = "Deprecated: Use `drives.list` instead.")]
     pub fn list_team_drives(self) -> DriveClient<'a, TeamdrivesListMode, ()> {
@@ -1819,11 +2259,16 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{drive::prelude::*, ApiError, GoogleClient};
+    /// # #[allow(deprecated)]
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = DriveClient::new(client)
     ///     .update_team_drive("team_drive_id", TeamDrive::default())
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     #[deprecated(note = "Deprecated: Use `drives.update` instead.")]
     pub fn update_team_drive(
@@ -1833,7 +2278,7 @@ impl<'a> DriveClient<'a, Uninitialized, ()> {
     ) -> DriveClient<'a, TeamdrivesUpdateMode, TeamDrive> {
         self.into_mode(
             Method::PATCH,
-            format!("{BASE_URL}teamdrives/{team_drive_id}"),
+            format!("{BASE_URL}teamdrives/{}", encode_segment(team_drive_id)),
             Some(team_drive),
         )
     }
@@ -1853,7 +2298,7 @@ impl<'a, T, B: Serialize> DriveClient<'a, T, B> {
     }
 
     pub(super) async fn execute<R: DeserializeOwned>(
-        &mut self,
+        mut self,
     ) -> Result<SuccessResult<R>, ApiError> {
         if let Some(body) = &self.body {
             self.request.set_json_body(body)?;
@@ -1862,7 +2307,7 @@ impl<'a, T, B: Serialize> DriveClient<'a, T, B> {
     }
 
     #[allow(dead_code)]
-    pub(super) async fn execute_bytes(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
+    pub(super) async fn execute_bytes(mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
         if let Some(body) = &self.body {
             self.request.set_json_body(body)?;
         }
@@ -1872,14 +2317,14 @@ impl<'a, T, B: Serialize> DriveClient<'a, T, B> {
 
 impl<'a> DriveClient<'a, AboutGetMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<About>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<About>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, AccessproposalsGetMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<AccessProposal>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<AccessProposal>, ApiError> {
         self.execute().await
     }
 }
@@ -1898,51 +2343,58 @@ impl<'a> DriveClient<'a, AccessproposalsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(
-        &mut self,
-    ) -> Result<SuccessResult<ListAccessProposalsResponse>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<ListAccessProposalsResponse>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(
+        self,
+    ) -> Result<Vec<<ListAccessProposalsResponse as Paginated>::Item>, ApiError> {
+        self.request
+            .execute_all::<ListAccessProposalsResponse>()
+            .await
     }
 }
 
 impl<'a> DriveClient<'a, AccessproposalsResolveMode, ResolveAccessProposalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsApproveMode, ApproveApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsCancelMode, CancelApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsCommentMode, CommentApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsDeclineMode, DeclineApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsGetMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
@@ -1961,28 +2413,33 @@ impl<'a> DriveClient<'a, ApprovalsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<ApprovalList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<ApprovalList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<ApprovalList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<ApprovalList>().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsReassignMode, ReassignApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ApprovalsStartMode, StartApprovalRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Approval>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Approval>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, AppsGetMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<App>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<App>, ApiError> {
         self.execute().await
     }
 }
@@ -2007,7 +2464,7 @@ impl<'a> DriveClient<'a, AppsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<AppList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<AppList>, ApiError> {
         self.execute().await
     }
 }
@@ -2040,7 +2497,7 @@ impl<'a> DriveClient<'a, ChangesGetStartPageTokenMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<StartPageToken>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<StartPageToken>, ApiError> {
         self.execute().await
     }
 }
@@ -2128,8 +2585,13 @@ impl<'a> DriveClient<'a, ChangesListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<ChangeList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<ChangeList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<ChangeList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<ChangeList>().await
     }
 }
 
@@ -2216,28 +2678,28 @@ impl<'a> DriveClient<'a, ChangesWatchMode, Channel> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Channel>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Channel>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, ChannelsStopMode, Channel> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, CommentsCreateMode, Comment> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Comment>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Comment>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, CommentsDeleteMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -2250,7 +2712,7 @@ impl<'a> DriveClient<'a, CommentsGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Comment>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Comment>, ApiError> {
         self.execute().await
     }
 }
@@ -2281,21 +2743,26 @@ impl<'a> DriveClient<'a, CommentsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<CommentList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<CommentList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<CommentList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<CommentList>().await
     }
 }
 
 impl<'a> DriveClient<'a, CommentsUpdateMode, Comment> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Comment>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Comment>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, DrivesCreateMode, Drive> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Drive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Drive>, ApiError> {
         self.execute().await
     }
 }
@@ -2314,7 +2781,7 @@ impl<'a> DriveClient<'a, DrivesDeleteMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -2327,14 +2794,14 @@ impl<'a> DriveClient<'a, DrivesGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Drive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Drive>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, DrivesHideMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Drive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Drive>, ApiError> {
         self.execute().await
     }
 }
@@ -2365,14 +2832,19 @@ impl<'a> DriveClient<'a, DrivesListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<DriveList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<DriveList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<DriveList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<DriveList>().await
     }
 }
 
 impl<'a> DriveClient<'a, DrivesUnhideMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Drive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Drive>, ApiError> {
         self.execute().await
     }
 }
@@ -2385,7 +2857,7 @@ impl<'a> DriveClient<'a, DrivesUpdateMode, Drive> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Drive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Drive>, ApiError> {
         self.execute().await
     }
 }
@@ -2448,7 +2920,7 @@ impl<'a> DriveClient<'a, FilesCopyMode, File> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<File>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<File>, ApiError> {
         self.execute().await
     }
 }
@@ -2511,7 +2983,7 @@ impl<'a> DriveClient<'a, FilesCreateMode, File> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<File>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<File>, ApiError> {
         self.execute().await
     }
 
@@ -2525,7 +2997,7 @@ impl<'a> DriveClient<'a, FilesCreateMode, File> {
     /// * `content` - The file content
     /// * `mime_type` - The MIME type of the content
     pub async fn upload(
-        &mut self,
+        mut self,
         content: &[u8],
         mime_type: &str,
     ) -> Result<SuccessResult<File>, ApiError> {
@@ -2566,7 +3038,7 @@ impl<'a> DriveClient<'a, FilesDeleteMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -2585,7 +3057,7 @@ impl<'a> DriveClient<'a, FilesDownloadMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Operation>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Operation>, ApiError> {
         self.execute().await
     }
 }
@@ -2605,14 +3077,14 @@ impl<'a> DriveClient<'a, FilesEmptyTrashMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, FilesExportMode, ()> {
     /// Executes the request and returns the raw content.
-    pub async fn request(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
         self.execute_bytes().await
     }
 }
@@ -2631,7 +3103,7 @@ impl<'a> DriveClient<'a, FilesGenerateCseTokenMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<GenerateCseTokenResponse>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<GenerateCseTokenResponse>, ApiError> {
         self.execute().await
     }
 }
@@ -2656,7 +3128,7 @@ impl<'a> DriveClient<'a, FilesGenerateIdsMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<GeneratedIds>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<GeneratedIds>, ApiError> {
         self.execute().await
     }
 }
@@ -2694,13 +3166,13 @@ impl<'a> DriveClient<'a, FilesGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<File>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<File>, ApiError> {
         self.execute().await
     }
 
     /// Executes the request with `alt=media` and returns the raw content
     /// instead of the metadata.
-    pub async fn download(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
+    pub async fn download(mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
         self.request.set_param("alt", "media");
         self.execute_bytes().await
     }
@@ -2806,8 +3278,13 @@ impl<'a> DriveClient<'a, FilesListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<FileList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<FileList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<FileList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<FileList>().await
     }
 }
 
@@ -2825,14 +3302,19 @@ impl<'a> DriveClient<'a, FilesListLabelsMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<LabelList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<LabelList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<LabelList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<LabelList>().await
     }
 }
 
 impl<'a> DriveClient<'a, FilesModifyLabelsMode, ModifyLabelsRequest> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<ModifyLabelsResponse>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<ModifyLabelsResponse>, ApiError> {
         self.execute().await
     }
 }
@@ -2901,7 +3383,7 @@ impl<'a> DriveClient<'a, FilesUpdateMode, File> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<File>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<File>, ApiError> {
         self.execute().await
     }
 
@@ -2915,7 +3397,7 @@ impl<'a> DriveClient<'a, FilesUpdateMode, File> {
     /// * `content` - The file content
     /// * `mime_type` - The MIME type of the content
     pub async fn upload(
-        &mut self,
+        mut self,
         content: &[u8],
         mime_type: &str,
     ) -> Result<SuccessResult<File>, ApiError> {
@@ -2967,14 +3449,14 @@ impl<'a> DriveClient<'a, FilesWatchMode, Channel> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Channel>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Channel>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, OperationsGetMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Operation>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Operation>, ApiError> {
         self.execute().await
     }
 }
@@ -3038,7 +3520,7 @@ impl<'a> DriveClient<'a, PermissionsCreateMode, Permission> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Permission>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Permission>, ApiError> {
         self.execute().await
     }
 }
@@ -3071,7 +3553,7 @@ impl<'a> DriveClient<'a, PermissionsDeleteMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -3097,7 +3579,7 @@ impl<'a> DriveClient<'a, PermissionsGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Permission>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Permission>, ApiError> {
         self.execute().await
     }
 }
@@ -3141,8 +3623,13 @@ impl<'a> DriveClient<'a, PermissionsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<PermissionList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<PermissionList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<PermissionList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<PermissionList>().await
     }
 }
 
@@ -3186,21 +3673,21 @@ impl<'a> DriveClient<'a, PermissionsUpdateMode, Permission> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Permission>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Permission>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, RepliesCreateMode, Reply> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Reply>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Reply>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, RepliesDeleteMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -3213,7 +3700,7 @@ impl<'a> DriveClient<'a, RepliesGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Reply>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Reply>, ApiError> {
         self.execute().await
     }
 }
@@ -3238,21 +3725,26 @@ impl<'a> DriveClient<'a, RepliesListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<ReplyList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<ReplyList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<ReplyList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<ReplyList>().await
     }
 }
 
 impl<'a> DriveClient<'a, RepliesUpdateMode, Reply> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Reply>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Reply>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, RevisionsDeleteMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -3265,13 +3757,13 @@ impl<'a> DriveClient<'a, RevisionsGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Revision>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Revision>, ApiError> {
         self.execute().await
     }
 
     /// Executes the request with `alt=media` and returns the raw content
     /// instead of the metadata.
-    pub async fn download(&mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
+    pub async fn download(mut self) -> Result<SuccessResult<Vec<u8>>, ApiError> {
         self.request.set_param("alt", "media");
         self.execute_bytes().await
     }
@@ -3291,28 +3783,33 @@ impl<'a> DriveClient<'a, RevisionsListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<RevisionList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<RevisionList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<RevisionList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<RevisionList>().await
     }
 }
 
 impl<'a> DriveClient<'a, RevisionsUpdateMode, Revision> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<Revision>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<Revision>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, TeamdrivesCreateMode, TeamDrive> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<TeamDrive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<TeamDrive>, ApiError> {
         self.execute().await
     }
 }
 
 impl<'a> DriveClient<'a, TeamdrivesDeleteMode, ()> {
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<()>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<()>, ApiError> {
         self.execute().await
     }
 }
@@ -3325,7 +3822,7 @@ impl<'a> DriveClient<'a, TeamdrivesGetMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<TeamDrive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<TeamDrive>, ApiError> {
         self.execute().await
     }
 }
@@ -3356,8 +3853,13 @@ impl<'a> DriveClient<'a, TeamdrivesListMode, ()> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<TeamDriveList>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<TeamDriveList>, ApiError> {
         self.execute().await
+    }
+
+    /// Requests every page and returns the items of all pages.
+    pub async fn request_all(self) -> Result<Vec<<TeamDriveList as Paginated>::Item>, ApiError> {
+        self.request.execute_all::<TeamDriveList>().await
     }
 }
 
@@ -3369,7 +3871,7 @@ impl<'a> DriveClient<'a, TeamdrivesUpdateMode, TeamDrive> {
     }
 
     /// Executes the request.
-    pub async fn request(&mut self) -> Result<SuccessResult<TeamDrive>, ApiError> {
+    pub async fn request(self) -> Result<SuccessResult<TeamDrive>, ApiError> {
         self.execute().await
     }
 }

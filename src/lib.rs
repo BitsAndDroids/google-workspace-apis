@@ -44,3 +44,13 @@ pub mod keep;
 
 /// Helper module for utility functions
 pub mod utils;
+
+pub use auth::client::{
+    AccessToken, ClientCredentials, ClientTokenData, GoogleClient, GoogleClientBuilder,
+    TokenRefreshHandler,
+};
+pub use auth::scopes::Scope;
+pub use utils::request::{
+    ApiError, Paginated, PaginationRequestTrait, SuccessResult, TimeRequestTrait,
+};
+pub use utils::retry::RetryPolicy;

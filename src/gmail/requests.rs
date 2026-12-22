@@ -4,7 +4,10 @@ use serde::{de::DeserializeOwned, Serialize};
 use crate::{
     auth::client::GoogleClient,
     gmail::helpers::{build_encoded_email_message, MessageInput},
-    utils::request::{ApiError, Request, SuccessResult},
+    utils::{
+        path::encode_segment,
+        request::{ApiError, Paginated, Request, SuccessResult},
+    },
 };
 
 use super::types::*;
@@ -85,7 +88,7 @@ pub struct GmailClient<'a, T = Uninitialized, B = ()> {
 
 impl<'a> GmailClient<'a, Uninitialized, ()> {
     /// Creates a new Gmail client using the provided Google client for authentication.
-    pub fn new(client: &'a mut GoogleClient) -> Self {
+    pub fn new(client: &'a GoogleClient) -> Self {
         Self {
             request: Request::new(client),
             body: None,
@@ -115,33 +118,61 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = GmailClient::new(client)
-    ///     .get_emails("me")
+    ///     .list_emails("me")
     ///     .query("from:someone@example.com is:unread")
     ///     .max_results(10)
     ///     .request()
     ///     .await?;
-    /// for message in res.result.messages { /* only `id` and `thread_id` are set */ }
+    /// for message in res.result.messages {
+    ///     // only `id` and `thread_id` are set
+    ///     println!("{}", message.id);
+    /// }
+    /// # Ok(())
+    /// # }
     /// ```
+    pub fn list_emails(self, user_id: &str) -> GmailClient<'a, EmailListMode> {
+        self.into_mode(
+            Method::GET,
+            format!("{}/messages", encode_segment(user_id)),
+            None,
+        )
+    }
+
+    #[deprecated(since = "3.0.0", note = "renamed to `list_emails`")]
     pub fn get_emails(self, user_id: &str) -> GmailClient<'a, EmailListMode> {
-        self.into_mode(Method::GET, format!("{user_id}/messages"), None)
+        self.list_emails(user_id)
     }
 
     /// Gets the specified message.
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = GmailClient::new(client)
-    ///     .get_email("me", &message_id)
+    ///     .get_email("me", "message_id")
     ///     .format(MessageFormat::Metadata)
     ///     .metadata_headers("Subject")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_email(self, user_id: &str, email_id: &str) -> GmailClient<'a, EmailGetMode> {
-        self.into_mode(Method::GET, format!("{user_id}/messages/{email_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!(
+                "{}/messages/{}",
+                encode_segment(user_id),
+                encode_segment(email_id)
+            ),
+            None,
+        )
     }
 
     /// Builds an RFC 2822 message from the provided input and sends it to the recipients in the
@@ -149,7 +180,9 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let input = MessageInput {
     ///     from: "me@example.com".into(),
     ///     to: "you@example.com".into(),
@@ -161,6 +194,8 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ///     .create_and_send_email("me", input)
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_and_send_email(
         self,
@@ -182,7 +217,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, EmailSendMode, MessageBody> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/send"),
+            format!("{}/messages/send", encode_segment(user_id)),
             Some(message),
         )
     }
@@ -194,7 +229,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
         user_id: &str,
         message: MessageBody,
     ) -> GmailClient<'a, EmailInsertMode, MessageBody> {
-        self.into_mode(Method::POST, format!("{user_id}/messages"), Some(message))
+        self.into_mode(
+            Method::POST,
+            format!("{}/messages", encode_segment(user_id)),
+            Some(message),
+        )
     }
 
     /// Imports a message into the user's mailbox, with standard email delivery scanning and
@@ -206,7 +245,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, EmailImportMode, MessageBody> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/import"),
+            format!("{}/messages/import", encode_segment(user_id)),
             Some(message),
         )
     }
@@ -215,14 +254,18 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = GmailClient::new(client)
-    ///     .modify_email("me", &message_id, ModifyMessageRequest {
+    ///     .modify_email("me", "message_id", ModifyMessageRequest {
     ///         add_label_ids: vec!["STARRED".into()],
     ///         remove_label_ids: vec!["UNREAD".into()],
     ///     })
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn modify_email(
         self,
@@ -232,7 +275,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, EmailModifyMode, ModifyMessageRequest> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/{email_id}/modify"),
+            format!(
+                "{}/messages/{}/modify",
+                encode_segment(user_id),
+                encode_segment(email_id)
+            ),
             Some(modify),
         )
     }
@@ -245,7 +292,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, EmailBatchModifyMode, BatchModifyMessagesRequest> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/batchModify"),
+            format!("{}/messages/batchModify", encode_segment(user_id)),
             Some(modify),
         )
     }
@@ -259,7 +306,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, EmailBatchDeleteMode, BatchDeleteMessagesRequest> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/batchDelete"),
+            format!("{}/messages/batchDelete", encode_segment(user_id)),
             Some(delete),
         )
     }
@@ -269,7 +316,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     pub fn delete_email(self, user_id: &str, email_id: &str) -> GmailClient<'a, EmailDeleteMode> {
         self.into_mode(
             Method::DELETE,
-            format!("{user_id}/messages/{email_id}"),
+            format!(
+                "{}/messages/{}",
+                encode_segment(user_id),
+                encode_segment(email_id)
+            ),
             None,
         )
     }
@@ -278,7 +329,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     pub fn trash_email(self, user_id: &str, email_id: &str) -> GmailClient<'a, EmailTrashMode> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/{email_id}/trash"),
+            format!(
+                "{}/messages/{}/trash",
+                encode_segment(user_id),
+                encode_segment(email_id)
+            ),
             None,
         )
     }
@@ -287,7 +342,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     pub fn untrash_email(self, user_id: &str, email_id: &str) -> GmailClient<'a, EmailTrashMode> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/messages/{email_id}/untrash"),
+            format!(
+                "{}/messages/{}/untrash",
+                encode_segment(user_id),
+                encode_segment(email_id)
+            ),
             None,
         )
     }
@@ -297,12 +356,16 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let res = GmailClient::new(client)
-    ///     .get_attachment("me", &message_id, &attachment_id)
+    ///     .get_attachment("me", "message_id", "attachment_id")
     ///     .request()
     ///     .await?;
-    /// let bytes = res.result.decode_data()?;
+    /// let bytes = res.result.decode_data();
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn get_attachment(
         self,
@@ -312,7 +375,12 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, AttachmentGetMode> {
         self.into_mode(
             Method::GET,
-            format!("{user_id}/messages/{message_id}/attachments/{attachment_id}"),
+            format!(
+                "{}/messages/{}/attachments/{}",
+                encode_segment(user_id),
+                encode_segment(message_id),
+                encode_segment(attachment_id)
+            ),
             None,
         )
     }
@@ -321,23 +389,46 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
 
     /// Lists the drafts in the user's mailbox.
     pub fn list_drafts(self, user_id: &str) -> GmailClient<'a, DraftListMode> {
-        self.into_mode(Method::GET, format!("{user_id}/drafts"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{}/drafts", encode_segment(user_id)),
+            None,
+        )
     }
 
     /// Gets the specified draft.
     pub fn get_draft(self, user_id: &str, draft_id: &str) -> GmailClient<'a, DraftGetMode> {
-        self.into_mode(Method::GET, format!("{user_id}/drafts/{draft_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!(
+                "{}/drafts/{}",
+                encode_segment(user_id),
+                encode_segment(draft_id)
+            ),
+            None,
+        )
     }
 
     /// Creates a new draft with the `DRAFT` label from the provided input.
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
+    /// let input = MessageInput {
+    ///     from: "me@example.com".into(),
+    ///     to: "you@example.com".into(),
+    ///     subject: "Draft".into(),
+    ///     body: "Not finished yet".into(),
+    ///     attachments: vec![],
+    /// };
     /// let draft = GmailClient::new(client)
     ///     .create_draft("me", input)
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_draft(
         self,
@@ -357,7 +448,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
         message: MessageBody,
     ) -> GmailClient<'a, DraftCreateMode, CreateMessageRequest> {
         let body = CreateMessageRequest { id: None, message };
-        self.into_mode(Method::POST, format!("{user_id}/drafts"), Some(body))
+        self.into_mode(
+            Method::POST,
+            format!("{}/drafts", encode_segment(user_id)),
+            Some(body),
+        )
     }
 
     /// Replaces the content of a draft with the provided input.
@@ -387,14 +482,26 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
         };
         self.into_mode(
             Method::PUT,
-            format!("{user_id}/drafts/{draft_id}"),
+            format!(
+                "{}/drafts/{}",
+                encode_segment(user_id),
+                encode_segment(draft_id)
+            ),
             Some(body),
         )
     }
 
     /// Immediately and permanently deletes the specified draft. Does not simply trash it.
     pub fn delete_draft(self, user_id: &str, draft_id: &str) -> GmailClient<'a, DraftDeleteMode> {
-        self.into_mode(Method::DELETE, format!("{user_id}/drafts/{draft_id}"), None)
+        self.into_mode(
+            Method::DELETE,
+            format!(
+                "{}/drafts/{}",
+                encode_segment(user_id),
+                encode_segment(draft_id)
+            ),
+            None,
+        )
     }
 
     /// Sends the specified draft to the recipients in the `To`, `Cc`, and `Bcc` headers.
@@ -402,18 +509,26 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     /// The draft must have its `id` set. To update the draft while sending, also set
     /// `message.raw` to the new base64url encoded MIME message.
     pub fn send_draft(self, user_id: &str, draft: Draft) -> GmailClient<'a, DraftSendMode, Draft> {
-        self.into_mode(Method::POST, format!("{user_id}/drafts/send"), Some(draft))
+        self.into_mode(
+            Method::POST,
+            format!("{}/drafts/send", encode_segment(user_id)),
+            Some(draft),
+        )
     }
 
     /// Sends an existing draft as-is.
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let sent = GmailClient::new(client)
-    ///     .send_draft_by_id("me", &draft_id)
+    ///     .send_draft_by_id("me", "draft_id")
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn send_draft_by_id(
         self,
@@ -422,7 +537,7 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, DraftSendMode, serde_json::Value> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/drafts/send"),
+            format!("{}/drafts/send", encode_segment(user_id)),
             Some(serde_json::json!({ "id": draft_id })),
         )
     }
@@ -431,30 +546,50 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
 
     /// Lists all labels in the user's mailbox.
     pub fn list_labels(self, user_id: &str) -> GmailClient<'a, LabelListMode> {
-        self.into_mode(Method::GET, format!("{user_id}/labels"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{}/labels", encode_segment(user_id)),
+            None,
+        )
     }
 
     /// Gets the specified label.
     pub fn get_label(self, user_id: &str, label_id: &str) -> GmailClient<'a, LabelGetMode> {
-        self.into_mode(Method::GET, format!("{user_id}/labels/{label_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!(
+                "{}/labels/{}",
+                encode_segment(user_id),
+                encode_segment(label_id)
+            ),
+            None,
+        )
     }
 
     /// Creates a new label.
     ///
     /// # Examples
     ///
-    /// ```rust
+    /// ```no_run
+    /// # use google_workspace_apis::{gmail::prelude::*, ApiError, GoogleClient};
+    /// # async fn example(client: &GoogleClient) -> Result<(), ApiError> {
     /// let label = GmailClient::new(client)
     ///     .create_label("me", Label { name: Some("Receipts".into()), ..Default::default() })
     ///     .request()
     ///     .await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn create_label(
         self,
         user_id: &str,
         label: Label,
     ) -> GmailClient<'a, LabelWriteMode, Label> {
-        self.into_mode(Method::POST, format!("{user_id}/labels"), Some(label))
+        self.into_mode(
+            Method::POST,
+            format!("{}/labels", encode_segment(user_id)),
+            Some(label),
+        )
     }
 
     /// Replaces the specified label.
@@ -466,7 +601,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, LabelWriteMode, Label> {
         self.into_mode(
             Method::PUT,
-            format!("{user_id}/labels/{label_id}"),
+            format!(
+                "{}/labels/{}",
+                encode_segment(user_id),
+                encode_segment(label_id)
+            ),
             Some(label),
         )
     }
@@ -480,7 +619,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, LabelWriteMode, Label> {
         self.into_mode(
             Method::PATCH,
-            format!("{user_id}/labels/{label_id}"),
+            format!(
+                "{}/labels/{}",
+                encode_segment(user_id),
+                encode_segment(label_id)
+            ),
             Some(label),
         )
     }
@@ -488,19 +631,39 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     /// Immediately and permanently deletes the specified label and removes it from any messages
     /// and threads that it is applied to.
     pub fn delete_label(self, user_id: &str, label_id: &str) -> GmailClient<'a, LabelDeleteMode> {
-        self.into_mode(Method::DELETE, format!("{user_id}/labels/{label_id}"), None)
+        self.into_mode(
+            Method::DELETE,
+            format!(
+                "{}/labels/{}",
+                encode_segment(user_id),
+                encode_segment(label_id)
+            ),
+            None,
+        )
     }
 
     // ----- Threads -----
 
     /// Lists the threads in the user's mailbox.
     pub fn list_threads(self, user_id: &str) -> GmailClient<'a, ThreadListMode> {
-        self.into_mode(Method::GET, format!("{user_id}/threads"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{}/threads", encode_segment(user_id)),
+            None,
+        )
     }
 
     /// Gets the specified thread including its messages.
     pub fn get_thread(self, user_id: &str, thread_id: &str) -> GmailClient<'a, ThreadGetMode> {
-        self.into_mode(Method::GET, format!("{user_id}/threads/{thread_id}"), None)
+        self.into_mode(
+            Method::GET,
+            format!(
+                "{}/threads/{}",
+                encode_segment(user_id),
+                encode_segment(thread_id)
+            ),
+            None,
+        )
     }
 
     /// Modifies the labels applied to the thread. This applies to all messages in the thread.
@@ -512,7 +675,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, ThreadModifyMode, ModifyThreadRequest> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/threads/{thread_id}/modify"),
+            format!(
+                "{}/threads/{}/modify",
+                encode_segment(user_id),
+                encode_segment(thread_id)
+            ),
             Some(modify),
         )
     }
@@ -526,7 +693,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, ThreadDeleteMode> {
         self.into_mode(
             Method::DELETE,
-            format!("{user_id}/threads/{thread_id}"),
+            format!(
+                "{}/threads/{}",
+                encode_segment(user_id),
+                encode_segment(thread_id)
+            ),
             None,
         )
     }
@@ -536,7 +707,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     pub fn trash_thread(self, user_id: &str, thread_id: &str) -> GmailClient<'a, ThreadTrashMode> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/threads/{thread_id}/trash"),
+            format!(
+                "{}/threads/{}/trash",
+                encode_segment(user_id),
+                encode_segment(thread_id)
+            ),
             None,
         )
     }
@@ -549,7 +724,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
     ) -> GmailClient<'a, ThreadTrashMode> {
         self.into_mode(
             Method::POST,
-            format!("{user_id}/threads/{thread_id}/untrash"),
+            format!(
+                "{}/threads/{}/untrash",
+                encode_segment(user_id),
+                encode_segment(thread_id)
+            ),
             None,
         )
     }
@@ -566,8 +745,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
         user_id: &str,
         start_history_id: &str,
     ) -> GmailClient<'a, HistoryListMode> {
-        let mut builder: GmailClient<'a, HistoryListMode> =
-            self.into_mode(Method::GET, format!("{user_id}/history"), None);
+        let mut builder: GmailClient<'a, HistoryListMode> = self.into_mode(
+            Method::GET,
+            format!("{}/history", encode_segment(user_id)),
+            None,
+        );
         builder
             .request
             .set_param("startHistoryId", start_history_id);
@@ -576,7 +758,11 @@ impl<'a> GmailClient<'a, Uninitialized, ()> {
 
     /// Gets the current user's Gmail profile.
     pub fn get_profile(self, user_id: &str) -> GmailClient<'a, ProfileGetMode> {
-        self.into_mode(Method::GET, format!("{user_id}/profile"), None)
+        self.into_mode(
+            Method::GET,
+            format!("{}/profile", encode_segment(user_id)),
+            None,
+        )
     }
 }
 
@@ -587,7 +773,7 @@ impl<'a, T, B: Serialize> GmailClient<'a, T, B> {
         self
     }
 
-    async fn execute<R: DeserializeOwned>(&mut self) -> Result<SuccessResult<R>, ApiError> {
+    async fn execute<R: DeserializeOwned>(mut self) -> Result<SuccessResult<R>, ApiError> {
         if let Some(body) = &self.body {
             self.request.set_json_body(body)?;
         }
@@ -599,11 +785,46 @@ macro_rules! request_impl {
     ($mode:ty, $body:ty, $resp:ty) => {
         impl<'a> GmailClient<'a, $mode, $body> {
             /// Executes the request.
-            pub async fn request(&mut self) -> Result<SuccessResult<$resp>, ApiError> {
+            pub async fn request(self) -> Result<SuccessResult<$resp>, ApiError> {
                 self.execute().await
             }
         }
     };
+}
+
+macro_rules! request_all_impl {
+    ($mode:ty, $resp:ty) => {
+        impl<'a> GmailClient<'a, $mode> {
+            /// Requests every page and returns the items of all pages.
+            pub async fn request_all(self) -> Result<Vec<<$resp as Paginated>::Item>, ApiError> {
+                self.request.execute_all::<$resp>().await
+            }
+        }
+    };
+}
+
+impl Paginated for MessageList {
+    type Item = Message;
+
+    fn next_page_token(&self) -> Option<&str> {
+        Some(self.next_page_token.as_str()).filter(|t| !t.is_empty())
+    }
+
+    fn into_items(self) -> Vec<Message> {
+        self.messages
+    }
+}
+
+impl Paginated for DraftList {
+    type Item = Draft;
+
+    fn next_page_token(&self) -> Option<&str> {
+        Some(self.next_page_token.as_str()).filter(|t| !t.is_empty())
+    }
+
+    fn into_items(self) -> Vec<Draft> {
+        self.drafts
+    }
 }
 
 /// Pagination and filter setters shared by the list requests.
@@ -751,6 +972,10 @@ impl<'a> GmailClient<'a, HistoryListMode> {
 }
 
 request_impl!(EmailListMode, (), MessageList);
+request_all_impl!(EmailListMode, MessageList);
+request_all_impl!(DraftListMode, DraftList);
+request_all_impl!(ThreadListMode, ListThreadsResponse);
+request_all_impl!(HistoryListMode, ListHistoryResponse);
 request_impl!(EmailGetMode, (), Message);
 request_impl!(EmailSendMode, MessageBody, Message);
 request_impl!(EmailInsertMode, MessageBody, Message);

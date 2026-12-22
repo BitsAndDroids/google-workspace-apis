@@ -69,9 +69,9 @@ fn required<'a>(params: &'a HashMap<String, String>, key: &str) -> AppResult<&'a
 }
 
 async fn list_task_lists(State(state): State<AppState>) -> AppResult<Json<TaskLists>> {
-    let mut client = state.client().await?;
-    let res = TasksClient::new(&mut client)
-        .get_task_lists()
+    let client = state.client().await?;
+    let res = TasksClient::new(&client)
+        .list_task_lists()
         .max_results(100)
         .request()
         .await?;
@@ -82,8 +82,8 @@ async fn create_task_list(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> AppResult<Json<TaskList>> {
-    let mut client = state.client().await?;
-    let res = TasksClient::new(&mut client)
+    let client = state.client().await?;
+    let res = TasksClient::new(&client)
         .insert_task_list(required(&params, "title")?)
         .request()
         .await?;
@@ -95,8 +95,8 @@ async fn rename_task_list(
     Path(list_id): Path<String>,
     Query(params): Query<HashMap<String, String>>,
 ) -> AppResult<Json<TaskList>> {
-    let mut client = state.client().await?;
-    let res = TasksClient::new(&mut client)
+    let client = state.client().await?;
+    let res = TasksClient::new(&client)
         .patch_task_list(&list_id)
         .set_title(required(&params, "title")?)
         .request()
@@ -108,8 +108,8 @@ async fn delete_task_list(
     State(state): State<AppState>,
     Path(list_id): Path<String>,
 ) -> AppResult<&'static str> {
-    let mut client = state.client().await?;
-    TasksClient::new(&mut client)
+    let client = state.client().await?;
+    TasksClient::new(&client)
         .delete_task_list(&list_id)
         .request()
         .await?;
@@ -127,12 +127,12 @@ async fn list_tasks(
     Path(list_id): Path<String>,
     Query(params): Query<ListTasksParams>,
 ) -> AppResult<Json<Tasks>> {
-    let mut client = state.client().await?;
-    let mut builder = TasksClient::new(&mut client)
-        .get_tasks(&list_id)
+    let client = state.client().await?;
+    let mut builder = TasksClient::new(&client)
+        .list_tasks(&list_id)
         .show_completed(params.show_completed.unwrap_or(true))
         // Only tasks due within the next 30 days
-        .get_due_max(Utc::now() + chrono::Duration::days(30))
+        .due_max(Utc::now() + chrono::Duration::days(30))
         .max_results(50);
     if let Some(token) = &params.page_token {
         builder = builder.page_token(token);
@@ -155,18 +155,18 @@ async fn create_task(
     Path(list_id): Path<String>,
     Json(input): Json<NewTask>,
 ) -> AppResult<Json<Task>> {
-    let mut client = state.client().await?;
-    let mut builder = TasksClient::new(&mut client)
+    let client = state.client().await?;
+    let mut builder = TasksClient::new(&client)
         .insert_task(&list_id)
-        .set_task_title(&input.title);
+        .set_title(&input.title);
     if let Some(notes) = &input.notes {
-        builder = builder.set_task_notes(notes);
+        builder = builder.set_notes(notes);
     }
     if let Some(due) = input.due {
-        builder = builder.set_task_due(due);
+        builder = builder.set_due(due);
     }
     if let Some(parent) = &input.parent {
-        builder = builder.set_parent(parent);
+        builder = builder.parent(parent);
     }
     Ok(Json(builder.request().await?.result))
 }
@@ -175,9 +175,9 @@ async fn complete_task(
     State(state): State<AppState>,
     Path((list_id, id)): Path<(String, String)>,
 ) -> AppResult<Json<Task>> {
-    let mut client = state.client().await?;
+    let client = state.client().await?;
     // Note the argument order: task id first, then the task list id.
-    let res = TasksClient::new(&mut client)
+    let res = TasksClient::new(&client)
         .complete_task(&id, &list_id)
         .request()
         .await?;
@@ -189,17 +189,17 @@ async fn move_task(
     Path((list_id, id)): Path<(String, String)>,
     Query(params): Query<HashMap<String, String>>,
 ) -> AppResult<Json<Task>> {
-    let mut client = state.client().await?;
-    let mut builder = TasksClient::new(&mut client).move_task(&id, &list_id);
+    let client = state.client().await?;
+    let mut builder = TasksClient::new(&client).move_task(&id, &list_id);
     // Without parent/previous the task moves to the top of the list.
     if let Some(parent) = params.get("parent") {
-        builder = builder.set_parent(parent);
+        builder = builder.parent(parent);
     }
     if let Some(previous) = params.get("previous") {
-        builder = builder.set_previous(previous);
+        builder = builder.previous(previous);
     }
     if let Some(destination) = params.get("destination_list") {
-        builder = builder.set_destination_task_list(destination);
+        builder = builder.destination_task_list(destination);
     }
     Ok(Json(builder.request().await?.result))
 }
@@ -208,8 +208,8 @@ async fn delete_task(
     State(state): State<AppState>,
     Path((list_id, id)): Path<(String, String)>,
 ) -> AppResult<&'static str> {
-    let mut client = state.client().await?;
-    TasksClient::new(&mut client)
+    let client = state.client().await?;
+    TasksClient::new(&client)
         .delete_task(&id, &list_id)
         .request()
         .await?;
@@ -220,8 +220,8 @@ async fn clear_completed(
     State(state): State<AppState>,
     Path(list_id): Path<String>,
 ) -> AppResult<&'static str> {
-    let mut client = state.client().await?;
-    TasksClient::new(&mut client)
+    let client = state.client().await?;
+    TasksClient::new(&client)
         .clear_completed_tasks(&list_id)
         .request()
         .await?;

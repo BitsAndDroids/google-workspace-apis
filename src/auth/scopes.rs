@@ -1,3 +1,4 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Scope {
     //Calendar
     Calendar,
@@ -38,7 +39,7 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             //Calendar
             Scope::Calendar => "https://www.googleapis.com/auth/calendar",

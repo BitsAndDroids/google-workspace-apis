@@ -53,8 +53,8 @@ async fn main() {
 }
 
 async fn about(State(state): State<AppState>) -> AppResult<Json<About>> {
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .get_about()
         // about.get requires a field selector
         .fields("user,storageQuota")
@@ -73,8 +73,8 @@ async fn list_files(
     State(state): State<AppState>,
     Query(params): Query<ListParams>,
 ) -> AppResult<Json<FileList>> {
-    let mut client = state.client().await?;
-    let mut builder = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let mut builder = DriveClient::new(&client)
         .list_files()
         .page_size(25)
         .order_by("modifiedTime desc")
@@ -90,8 +90,8 @@ async fn list_files(
 }
 
 async fn get_file(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<File>> {
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .get_file(&id)
         .fields(FILE_FIELDS)
         .request()
@@ -103,12 +103,9 @@ async fn download_file(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> AppResult<impl IntoResponse> {
-    let mut client = state.client().await?;
+    let client = state.client().await?;
     // Only works for binary files; use the export route for Google Docs files.
-    let res = DriveClient::new(&mut client)
-        .get_file(&id)
-        .download()
-        .await?;
+    let res = DriveClient::new(&client).get_file(&id).download().await?;
     Ok((
         [(header::CONTENT_TYPE, "application/octet-stream")],
         res.result,
@@ -124,8 +121,8 @@ async fn export_file(
         .get("mime_type")
         .cloned()
         .unwrap_or_else(|| "application/pdf".to_string());
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .export_file(&id, &mime_type)
         .request()
         .await?;
@@ -154,8 +151,8 @@ async fn upload_file(
         parents: params.parent.map(|p| vec![p]),
         ..Default::default()
     };
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .create_file(metadata)
         .fields(FILE_FIELDS)
         .upload(&body, &mime_type)
@@ -175,9 +172,9 @@ async fn create_folder(
         mime_type: Some("application/vnd.google-apps.folder".into()),
         ..Default::default()
     };
-    let mut client = state.client().await?;
+    let client = state.client().await?;
     // Metadata-only create, no content upload needed for folders.
-    let res = DriveClient::new(&mut client)
+    let res = DriveClient::new(&client)
         .create_file(folder)
         .fields(FILE_FIELDS)
         .request()
@@ -193,9 +190,9 @@ async fn rename_file(
     let name = params
         .get("name")
         .ok_or_else(|| AppError::BadRequest("Missing name".into()))?;
-    let mut client = state.client().await?;
+    let client = state.client().await?;
     // update_file is a PATCH: only the fields that are set are changed.
-    let res = DriveClient::new(&mut client)
+    let res = DriveClient::new(&client)
         .update_file(
             &id,
             File {
@@ -213,8 +210,8 @@ async fn trash_file(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> AppResult<Json<File>> {
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .update_file(
             &id,
             File {
@@ -232,11 +229,8 @@ async fn delete_file(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> AppResult<&'static str> {
-    let mut client = state.client().await?;
-    DriveClient::new(&mut client)
-        .delete_file(&id)
-        .request()
-        .await?;
+    let client = state.client().await?;
+    DriveClient::new(&client).delete_file(&id).request().await?;
     Ok("Deleted")
 }
 
@@ -254,8 +248,8 @@ async fn share_file(
         email_address: Some(email.clone()),
         ..Default::default()
     };
-    let mut client = state.client().await?;
-    let res = DriveClient::new(&mut client)
+    let client = state.client().await?;
+    let res = DriveClient::new(&client)
         .create_permission(&id, permission)
         .send_notification_email(true)
         .email_message("Shared with google-workspace-apis")
@@ -268,10 +262,10 @@ async fn list_changes(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let mut client = state.client().await?;
+    let client = state.client().await?;
     // Without a token, return the start token. Save it and use it later to see what changed since.
     let Some(token) = params.get("page_token") else {
-        let res = DriveClient::new(&mut client)
+        let res = DriveClient::new(&client)
             .get_changes_start_page_token()
             .request()
             .await?;
@@ -280,7 +274,7 @@ async fn list_changes(
             "hint": "Call this route again later with ?page_token=<start_page_token>",
         })));
     };
-    let res = DriveClient::new(&mut client)
+    let res = DriveClient::new(&client)
         .list_changes(token)
         .fields("nextPageToken,newStartPageToken,changes(fileId,removed,time,file(name,mimeType))")
         .request()

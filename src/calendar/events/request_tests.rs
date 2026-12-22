@@ -71,8 +71,8 @@ fn get_validity_token_secs_works_for_past_and_future() {
     let future = (Utc::now() + Duration::seconds(120)).to_rfc3339();
     let past = (Utc::now() - Duration::seconds(120)).to_rfc3339();
 
-    assert!(get_validity_token_secs(&future) > 0);
-    assert!(get_validity_token_secs(&past) < 0);
+    assert!(get_validity_token_secs(&future).unwrap() > 0);
+    assert!(get_validity_token_secs(&past).unwrap() < 0);
 }
 
 #[test]
@@ -83,10 +83,10 @@ fn google_client_validity_flag() {
 
 #[test]
 fn get_events_sets_url_method_and_params() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
-    let builder = CalendarEventsClient::new(&mut gc)
-        .get_events("primary")
+    let builder = CalendarEventsClient::new(&gc)
+        .list_events("primary")
         .single_events(true)
         .event_type(EventType::Birthday)
         .order_by(EventOrderBy::StartTime)
@@ -115,13 +115,13 @@ fn get_events_sets_url_method_and_params() {
 
 #[test]
 fn time_filters_are_serialized_as_rfc3339() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
     let now = Utc::now();
     let later = now + Duration::days(1);
 
-    let builder = CalendarEventsClient::new(&mut gc)
-        .get_events("primary")
+    let builder = CalendarEventsClient::new(&gc)
+        .list_events("primary")
         .time_min(now)
         .time_max(later);
 
@@ -132,7 +132,7 @@ fn time_filters_are_serialized_as_rfc3339() {
 
 #[test]
 fn insert_event_builds_body_and_setters_apply() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
     let start = sample_dt("2025-07-28");
     let end = sample_dt("2025-07-28");
@@ -152,13 +152,13 @@ fn insert_event_builds_body_and_setters_apply() {
         }
     }];
 
-    let builder = CalendarEventsClient::new(&mut gc)
+    let builder = CalendarEventsClient::new(&gc)
         .insert_event("cal_123", start.clone(), end.clone())
         .set_summary("My Summary")
         .set_description("Desc")
         .set_location("Somewhere")
         .set_attendees(attendees.clone())
-        .set_type(EventType::Default)
+        .set_event_type(EventType::Default)
         .set_color_id("5")
         .set_recurrence(vec!["RRULE:FREQ=DAILY".into()]);
 
@@ -188,12 +188,12 @@ fn insert_event_builds_body_and_setters_apply() {
 
 #[test]
 fn patch_event_setters_apply() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
     let new_start = sample_dt("2026-02-01");
     let new_end = sample_dt("2026-02-02");
 
-    let builder = CalendarEventsClient::new(&mut gc)
+    let builder = CalendarEventsClient::new(&gc)
         .patch_event("primary", "evt_42")
         .set_summary("New title")
         .set_description("New desc")
@@ -207,14 +207,14 @@ fn patch_event_setters_apply() {
         .set_recurrence(vec!["RRULE:FREQ=WEEKLY".into()])
         .set_sequence(7)
         .set_status("tentative")
-        .set_transparancy("opaque")
+        .set_transparency("opaque")
         .set_visibility("private")
         .set_start(new_start.clone())
         .set_end(new_end.clone())
-        .set_send_updates("all")
-        .set_conference_data_version(1)
+        .send_updates("all")
+        .conference_data_version(1)
         .support_attachments(true)
-        .set_max_attendees(3);
+        .max_attendees(3);
 
     // URL + method + params
     assert_eq!(
@@ -261,12 +261,12 @@ fn patch_event_setters_apply() {
 
 #[test]
 fn serialized_event_body_matches_expected_format() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
     let new_start = sample_dt("2026-02-01");
     let new_end = sample_dt("2026-02-02");
 
-    let builder = CalendarEventsClient::new(&mut gc)
+    let builder = CalendarEventsClient::new(&gc)
         .patch_event("primary", "evt_42")
         .set_summary("New title")
         .set_description("New desc")
@@ -291,9 +291,9 @@ fn serialized_event_body_matches_expected_format() {
 
 #[test]
 fn get_event_sets_url_method_and_params() {
-    let mut gc = dummy_google_client_valid();
+    let gc = dummy_google_client_valid();
 
-    let builder = CalendarEventsClient::new(&mut gc)
+    let builder = CalendarEventsClient::new(&gc)
         .get_event("primary", "evt_1")
         .max_attendees(2)
         .time_zone("Europe/Amsterdam");
@@ -308,4 +308,30 @@ fn get_event_sets_url_method_and_params() {
         Some("Europe/Amsterdam")
     );
     assert!(builder.event.is_none());
+}
+
+#[test]
+fn path_ids_are_percent_encoded() {
+    let client = crate::utils::test_helpers::dummy_google_client();
+    let builder =
+        CalendarEventsClient::new(&client).get_event("team@group.calendar.google.com", "a/b c#d");
+    assert_eq!(
+        builder.request.url,
+        "https://www.googleapis.com/calendar/v3/calendars/team@group.calendar.google.com/events/a%2Fb%20c%23d"
+    );
+}
+
+#[test]
+fn generated_calendar_client_encodes_ids() {
+    use crate::calendar::requests::CalendarClient;
+    let client = crate::utils::test_helpers::dummy_google_client();
+    let builder = CalendarClient::new(&client)
+        .get_acl_rule("primary", "user:me@example.com")
+        .fields("id");
+    assert_eq!(
+        builder.request.url,
+        "https://www.googleapis.com/calendar/v3/calendars/primary/acl/user:me@example.com"
+    );
+    assert_eq!(builder.request.method, Method::GET);
+    assert_eq!(builder.request.params.get("fields").unwrap(), "id");
 }

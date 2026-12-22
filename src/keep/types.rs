@@ -5,6 +5,7 @@
     rustdoc::invalid_html_tags,
     rustdoc::broken_intra_doc_links
 )]
+#![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items)]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -156,6 +157,18 @@ pub struct ListNotesResponse {
     /// A page of notes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<Vec<Note>>,
+}
+
+impl crate::utils::request::Paginated for ListNotesResponse {
+    type Item = Note;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Note> {
+        self.notes.unwrap_or_default()
+    }
 }
 
 /// A single note.

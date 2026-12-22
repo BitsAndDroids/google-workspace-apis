@@ -5,6 +5,7 @@
     rustdoc::invalid_html_tags,
     rustdoc::broken_intra_doc_links
 )]
+#![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items)]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -580,6 +581,18 @@ pub struct ApprovalList {
         skip_serializing_if = "Option::is_none"
     )]
     pub next_page_token: Option<String>,
+}
+
+impl crate::utils::request::Paginated for ApprovalList {
+    type Item = Approval;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Approval> {
+        self.items.unwrap_or_default()
+    }
 }
 
 /// Request for approving an approval as a reviewer.
@@ -2468,6 +2481,18 @@ pub struct ChangeList {
     pub next_page_token: Option<String>,
 }
 
+impl crate::utils::request::Paginated for ChangeList {
+    type Item = Change;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Change> {
+        self.changes.unwrap_or_default()
+    }
+}
+
 /// A notification channel used to watch for resource changes.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct Channel {
@@ -2682,6 +2707,18 @@ pub struct CommentList {
     pub next_page_token: Option<String>,
 }
 
+impl crate::utils::request::Paginated for CommentList {
+    type Item = Comment;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Comment> {
+        self.comments.unwrap_or_default()
+    }
+}
+
 /// Request for declining an approval as a reviewer.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct DeclineApprovalRequest {
@@ -2708,6 +2745,18 @@ pub struct DriveList {
     pub next_page_token: Option<String>,
 }
 
+impl crate::utils::request::Paginated for DriveList {
+    type Item = Drive;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Drive> {
+        self.drives.unwrap_or_default()
+    }
+}
+
 /// A list of files.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct FileList {
@@ -2731,6 +2780,18 @@ pub struct FileList {
         skip_serializing_if = "Option::is_none"
     )]
     pub next_page_token: Option<String>,
+}
+
+impl crate::utils::request::Paginated for FileList {
+    type Item = File;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<File> {
+        self.files.unwrap_or_default()
+    }
 }
 
 /// JWT and associated metadata used to generate CSE files.
@@ -2848,6 +2909,18 @@ pub struct LabelList {
     pub next_page_token: Option<String>,
 }
 
+impl crate::utils::request::Paginated for LabelList {
+    type Item = Label;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Label> {
+        self.labels.unwrap_or_default()
+    }
+}
+
 /// A modification to a label on a file. A `LabelModification` can be used to apply a label to a file, update an existing label on a file, or remove a label from a file.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct LabelModification {
@@ -2890,6 +2963,18 @@ pub struct ListAccessProposalsResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub next_page_token: Option<String>,
+}
+
+impl crate::utils::request::Paginated for ListAccessProposalsResponse {
+    type Item = AccessProposal;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<AccessProposal> {
+        self.access_proposals.unwrap_or_default()
+    }
 }
 
 /// A request to modify the set of labels on a file. This request may contain many modifications that will either all succeed or all fail atomically.
@@ -2974,6 +3059,18 @@ pub struct PermissionList {
     pub permissions: Option<Vec<Permission>>,
 }
 
+impl crate::utils::request::Paginated for PermissionList {
+    type Item = Permission;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Permission> {
+        self.permissions.unwrap_or_default()
+    }
+}
+
 /// Request for reassigning an approval. Reviewers can be added or replaced, but not removed.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct ReassignApprovalRequest {
@@ -3031,6 +3128,18 @@ pub struct ReplyList {
     /// The list of replies. If `nextPageToken` is populated, then this list may be incomplete and an additional page of results should be fetched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replies: Option<Vec<Reply>>,
+}
+
+impl crate::utils::request::Paginated for ReplyList {
+    type Item = Reply;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Reply> {
+        self.replies.unwrap_or_default()
+    }
 }
 
 /// Request message for resolving an AccessProposal on a file.
@@ -3165,6 +3274,18 @@ pub struct RevisionList {
     pub revisions: Option<Vec<Revision>>,
 }
 
+impl crate::utils::request::Paginated for RevisionList {
+    type Item = Revision;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Revision> {
+        self.revisions.unwrap_or_default()
+    }
+}
+
 /// Allows creating an approval on a file.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct StartApprovalRequest {
@@ -3232,4 +3353,16 @@ pub struct TeamDriveList {
         skip_serializing_if = "Option::is_none"
     )]
     pub team_drives: Option<Vec<TeamDrive>>,
+}
+
+impl crate::utils::request::Paginated for TeamDriveList {
+    type Item = TeamDrive;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<TeamDrive> {
+        self.team_drives.unwrap_or_default()
+    }
 }

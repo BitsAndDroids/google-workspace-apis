@@ -62,8 +62,8 @@ async fn list_notes(
     State(state): State<AppState>,
     Query(params): Query<ListParams>,
 ) -> AppResult<Json<ListNotesResponse>> {
-    let mut client = state.client().await?;
-    let mut builder = KeepClient::new(&mut client).list_notes().page_size(20);
+    let client = state.client().await?;
+    let mut builder = KeepClient::new(&client).list_notes().page_size(20);
     // Filters use AIP-160 syntax; without a filter, only notes that aren't trashed are returned.
     if params.trashed.unwrap_or(false) {
         builder = builder.filter("trashed = true");
@@ -113,17 +113,14 @@ async fn create_note(
         body: Some(body),
         ..Default::default()
     };
-    let mut client = state.client().await?;
-    let res = KeepClient::new(&mut client)
-        .create_note(note)
-        .request()
-        .await?;
+    let client = state.client().await?;
+    let res = KeepClient::new(&client).create_note(note).request().await?;
     Ok(Json(res.result))
 }
 
 async fn get_note(State(state): State<AppState>, Path(id): Path<String>) -> AppResult<Json<Note>> {
-    let mut client = state.client().await?;
-    let res = KeepClient::new(&mut client)
+    let client = state.client().await?;
+    let res = KeepClient::new(&client)
         .get_note(&note_name(&id))
         .request()
         .await?;
@@ -134,8 +131,8 @@ async fn delete_note(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> AppResult<&'static str> {
-    let mut client = state.client().await?;
-    KeepClient::new(&mut client)
+    let client = state.client().await?;
+    KeepClient::new(&client)
         .delete_note(&note_name(&id))
         .request()
         .await?;
@@ -162,8 +159,8 @@ async fn share_note(
             }),
         }]),
     };
-    let mut client = state.client().await?;
-    let res = KeepClient::new(&mut client)
+    let client = state.client().await?;
+    let res = KeepClient::new(&client)
         .batch_create_permissions(&parent, request)
         .request()
         .await?;
@@ -178,8 +175,8 @@ async fn unshare_note(
     let request = BatchDeletePermissionsRequest {
         names: Some(vec![format!("{parent}/permissions/{permission_id}")]),
     };
-    let mut client = state.client().await?;
-    KeepClient::new(&mut client)
+    let client = state.client().await?;
+    KeepClient::new(&client)
         .batch_delete_permissions(&parent, request)
         .request()
         .await?;
@@ -196,8 +193,8 @@ async fn download_attachment(
         .get("mime_type")
         .ok_or_else(|| AppError::BadRequest("Missing mime_type".into()))?
         .clone();
-    let mut client = state.client().await?;
-    let res = KeepClient::new(&mut client)
+    let client = state.client().await?;
+    let res = KeepClient::new(&client)
         .get_attachment(&format!("{}/attachments/{attachment_id}", note_name(&id)))
         .mime_type(&mime_type)
         .download()

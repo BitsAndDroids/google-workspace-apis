@@ -7,8 +7,8 @@ use crate::utils::test_helpers::dummy_google_client;
 
 #[test]
 fn list_files_sets_params() {
-    let mut client = dummy_google_client();
-    let builder = DriveClient::new(&mut client)
+    let client = dummy_google_client();
+    let builder = DriveClient::new(&client)
         .list_files()
         .query("trashed = false")
         .page_size(10)
@@ -31,23 +31,23 @@ fn list_files_sets_params() {
 
 #[test]
 fn required_query_params_are_set() {
-    let mut client = dummy_google_client();
-    let builder = DriveClient::new(&mut client).export_file("f1", "application/pdf");
+    let client = dummy_google_client();
+    let builder = DriveClient::new(&client).export_file("f1", "application/pdf");
     assert_eq!(builder.request.url, format!("{BASE_URL}files/f1/export"));
     assert_eq!(
         builder.request.params.get("mimeType").unwrap(),
         "application/pdf"
     );
 
-    let mut client = dummy_google_client();
-    let builder = DriveClient::new(&mut client).list_changes("page");
+    let client = dummy_google_client();
+    let builder = DriveClient::new(&client).list_changes("page");
     assert_eq!(builder.request.params.get("pageToken").unwrap(), "page");
 }
 
 #[test]
 fn nested_resources_build_paths() {
-    let mut client = dummy_google_client();
-    let builder = DriveClient::new(&mut client).delete_reply("f1", "c1", "r1");
+    let client = dummy_google_client();
+    let builder = DriveClient::new(&client).delete_reply("f1", "c1", "r1");
     assert_eq!(builder.request.method, Method::DELETE);
     assert_eq!(
         builder.request.url,
@@ -57,12 +57,12 @@ fn nested_resources_build_paths() {
 
 #[test]
 fn update_file_uses_patch_with_body() {
-    let mut client = dummy_google_client();
+    let client = dummy_google_client();
     let file = File {
         name: Some("renamed.txt".into()),
         ..Default::default()
     };
-    let builder = DriveClient::new(&mut client)
+    let builder = DriveClient::new(&client)
         .update_file("f1", file)
         .add_parents("p1");
 
@@ -107,8 +107,8 @@ async fn upload_sends_multipart_request() {
         .create_async()
         .await;
 
-    let mut client = dummy_google_client();
-    let mut builder = DriveClient::new(&mut client).create_file(File {
+    let client = dummy_google_client();
+    let mut builder = DriveClient::new(&client).create_file(File {
         name: Some("a.txt".into()),
         ..Default::default()
     });
@@ -130,8 +130,8 @@ async fn download_sets_alt_media() {
         .create_async()
         .await;
 
-    let mut client = dummy_google_client();
-    let mut builder = DriveClient::new(&mut client).get_file("f1");
+    let client = dummy_google_client();
+    let mut builder = DriveClient::new(&client).get_file("f1");
     builder.request.url = format!("{}/files/f1", server.url());
     let res = builder.download().await.unwrap();
 

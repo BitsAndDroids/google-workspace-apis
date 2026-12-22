@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Downloads the latest Google discovery documents and regenerates the generated API code:
+#   - src/calendar/{types,requests}.rs
 #   - src/drive/{types,requests}.rs
 #   - src/keep/{types,requests}.rs
 #   - the generated section at the end of src/gmail/types.rs
@@ -10,6 +11,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 declare -A APIS=(
+  [calendar]='https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest'
   [drive]='https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'
   [gmail]='https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'
   [keep]='https://keep.googleapis.com/$discovery/rest?version=v1'
@@ -23,7 +25,7 @@ for api in "${!APIS[@]}"; do
   python3 "$ROOT/tools/gen.py" "$api" "$WORK" "$WORK/out"
 done
 
-for api in drive keep; do
+for api in calendar drive keep; do
   cp "$WORK/out/${api}_types.rs" "$ROOT/src/$api/types.rs"
   cp "$WORK/out/${api}_requests.rs" "$ROOT/src/$api/requests.rs"
 done
@@ -39,5 +41,5 @@ open(path, "w").write(src[:end] + "\n" + generated)
 PY
 
 cd "$ROOT"
-rustfmt --edition 2021 src/drive/types.rs src/drive/requests.rs src/keep/types.rs src/keep/requests.rs src/gmail/types.rs
+rustfmt --edition 2021 src/calendar/types.rs src/calendar/requests.rs src/drive/types.rs src/drive/requests.rs src/keep/types.rs src/keep/requests.rs src/gmail/types.rs
 echo "Done. Review the diff and run: cargo test --all-features"

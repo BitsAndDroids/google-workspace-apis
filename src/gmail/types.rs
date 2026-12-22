@@ -640,6 +640,18 @@ pub struct ListThreadsResponse {
     pub threads: Option<Vec<Thread>>,
 }
 
+impl crate::utils::request::Paginated for ListThreadsResponse {
+    type Item = Thread;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<Thread> {
+        self.threads.unwrap_or_default()
+    }
+}
+
 /// A record of a change to the user's mailbox. Each history change may affect multiple messages in multiple ways.
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
 pub struct History {
@@ -735,6 +747,18 @@ pub struct ListHistoryResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub next_page_token: Option<String>,
+}
+
+impl crate::utils::request::Paginated for ListHistoryResponse {
+    type Item = History;
+
+    fn next_page_token(&self) -> Option<&str> {
+        self.next_page_token.as_deref()
+    }
+
+    fn into_items(self) -> Vec<History> {
+        self.history.unwrap_or_default()
+    }
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone, Default, JsonSchema)]
