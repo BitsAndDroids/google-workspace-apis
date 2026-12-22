@@ -13,3 +13,18 @@ pub mod deserialize_date_time_format {
         }
     }
 }
+
+/// Serializes an `Option<i64>` as a JSON string, the encoding Google uses for int64 values.
+pub mod serialize_int64_string {
+    use serde::Serializer;
+
+    pub fn serialize<S>(value: &Option<i64>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match value {
+            Some(v) => serializer.serialize_str(&v.to_string()),
+            None => serializer.serialize_none(),
+        }
+    }
+}

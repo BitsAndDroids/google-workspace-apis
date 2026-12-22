@@ -151,6 +151,13 @@ pub struct Task {
     )]
     pub completed: Option<chrono::DateTime<chrono::Utc>>,
     /**
+     * The date by which the task should be completed. Not permitted on recurring tasks.
+     * In `tasks.update`, omitting `deadline` leaves an existing deadline unchanged;
+     * to clear it, pass an empty `Deadline` (`Deadline::default()`).
+     */
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<Deadline>,
+    /**
      * Flag indicating whether the task has been deleted.
      */
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -200,6 +207,7 @@ impl Task {
             status: "needsAction".to_string(), // Default status
             due: None,
             completed: None,
+            deadline: None,
             deleted: false,
             hidden: false,
             links: Vec::new(),
@@ -314,4 +322,46 @@ pub struct SpaceInfo {
         deserialize_with = "crate::utils::deserialize::deserialize_nullable_string::deserialize"
     )]
     pub space: String,
+}
+
+/// Deadline information for a task.
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
+pub struct Deadline {
+    /**
+     * The deadline date: a calendar date without a time zone.
+     */
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Date>,
+}
+
+/// A whole or partial calendar date, such as a birthday.
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
+pub struct Date {
+    /**
+     * Year of the date. Must be from 1 to 9999, or 0 to specify a date without a year.
+     */
+    #[serde(default)]
+    pub year: i32,
+    /**
+     * Month of a year. Must be from 1 to 12, or 0 to specify a year without a month and day.
+     */
+    #[serde(default)]
+    pub month: i32,
+    /**
+     * Day of a month. Must be from 1 to 31 and valid for the year and month,
+     * or 0 to specify a year by itself or a year and month where the day isn't significant.
+     */
+    #[serde(default)]
+    pub day: i32,
+}
+
+impl From<chrono::NaiveDate> for Date {
+    fn from(date: chrono::NaiveDate) -> Self {
+        use chrono::Datelike;
+        Date {
+            year: date.year(),
+            month: date.month() as i32,
+            day: date.day() as i32,
+        }
+    }
 }

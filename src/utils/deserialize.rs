@@ -58,3 +58,31 @@ pub mod deserialize_date_time_format {
         }
     }
 }
+
+/// Deserializes Google's int64 values, which are encoded as JSON strings, into `Option<i64>`.
+/// Plain JSON numbers are accepted as well.
+pub mod deserialize_int64_string {
+    use serde::{self, Deserialize, Deserializer};
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StringOrNumber {
+        String(String),
+        Number(i64),
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        match Option::<StringOrNumber>::deserialize(deserializer)? {
+            None => Ok(None),
+            Some(StringOrNumber::Number(n)) => Ok(Some(n)),
+            Some(StringOrNumber::String(s)) if s.is_empty() => Ok(None),
+            Some(StringOrNumber::String(s)) => s
+                .parse()
+                .map(Some)
+                .map_err(|_| serde::de::Error::custom(format!("Invalid int64 value: {s}"))),
+        }
+    }
+}

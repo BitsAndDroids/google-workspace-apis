@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventDefaultReminder {
     /**
      *The default reminders on the calendar for the authenticated user. These reminders apply to all events on this calendar that do not explicitly override them (i.e. do not have reminders.useDefault set to True).
@@ -22,7 +22,7 @@ pub struct EventDefaultReminder {
     minutes: i64,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct Event {
     /**
      * The kind of the event. Always calendar#event.
@@ -429,7 +429,7 @@ pub struct Event {
     pub event_type: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventPerson {
     #[serde(
         default,
@@ -474,7 +474,7 @@ pub struct EventDateTime {
     pub time_zone: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventAttendee {
     #[serde(
         default,
@@ -534,7 +534,7 @@ pub struct EventAttendee {
     pub additional_guests: i64,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventExtendedProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub private: Option<std::collections::HashMap<String, String>>,
@@ -543,7 +543,7 @@ pub struct EventExtendedProperties {
     pub shared: Option<std::collections::HashMap<String, String>>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventConferenceData {
     #[serde(
         default,
@@ -590,7 +590,7 @@ pub struct EventConferenceData {
     pub notes: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct ConferenceRequestStatus {
     #[serde(
         default,
@@ -611,7 +611,7 @@ pub struct ConferenceRequestStatus {
     pub status: Option<ConferenceStatus>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct ConferenceSolutionKey {
     #[serde(
         default,
@@ -621,7 +621,7 @@ pub struct ConferenceSolutionKey {
     pub r#type: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct ConferenceStatus {
     #[serde(
         default,
@@ -632,7 +632,7 @@ pub struct ConferenceStatus {
     pub status_code: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EntryPoint {
     #[serde(
         default,
@@ -694,7 +694,7 @@ pub struct EntryPoint {
     pub password: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct ConferenceSolution {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<ConferenceSolutionKey>,
@@ -715,7 +715,7 @@ pub struct ConferenceSolution {
     pub icon_uri: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventGadget {
     #[serde(
         default,
@@ -771,7 +771,7 @@ pub struct EventGadget {
     pub preferences: Option<std::collections::HashMap<String, String>>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventReminders {
     #[serde(
         default,
@@ -788,7 +788,7 @@ pub struct EventReminders {
     pub overrides: Vec<EventDefaultReminder>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventSource {
     #[serde(
         default,
@@ -805,7 +805,7 @@ pub struct EventSource {
     pub title: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct WorkingLocationProperties {
     #[serde(
         default,
@@ -836,7 +836,7 @@ pub struct WorkingLocationProperties {
     pub office_location: Option<OfficeLocation>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct CustomLocation {
     #[serde(
         default,
@@ -846,7 +846,7 @@ pub struct CustomLocation {
     pub label: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct OfficeLocation {
     #[serde(
         default,
@@ -888,7 +888,7 @@ pub struct OfficeLocation {
     pub label: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct OutOfOfficeProperties {
     #[serde(
         default,
@@ -907,7 +907,7 @@ pub struct OutOfOfficeProperties {
     pub decline_message: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct FocusTimeProperties {
     #[serde(
         default,
@@ -934,7 +934,7 @@ pub struct FocusTimeProperties {
     pub chat_status: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventAttachment {
     #[serde(
         default,
@@ -976,7 +976,7 @@ pub struct EventAttachment {
     pub file_id: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct BirthdayProperties {
     #[serde(
         default,
@@ -1001,7 +1001,7 @@ pub struct BirthdayProperties {
     pub custom_type_name: String,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone, JsonSchema, Default)]
 pub struct EventList {
     /**
      * ETag of the collection.
